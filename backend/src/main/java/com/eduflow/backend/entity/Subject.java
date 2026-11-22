@@ -43,4 +43,15 @@ public class Subject {
             foreignKey = @ForeignKey(name = "fk_subjects_semester")
     )
     private Semester semester;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
 }

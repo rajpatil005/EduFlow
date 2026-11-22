@@ -13,7 +13,8 @@ public class ProgrammeMapper {
                 programme.getName(),
                 programme.getCode(),
                 programme.getDepartment().getId(),
-                programme.getDepartment().getName()
+                programme.getDepartment().getName(),
+                programme.isActive()
         );
     }
 }

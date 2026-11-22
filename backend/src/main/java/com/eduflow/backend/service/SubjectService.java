@@ -7,8 +7,10 @@ import com.eduflow.backend.dto.response.SubjectResponse;
 import com.eduflow.backend.entity.Semester;
 import com.eduflow.backend.entity.Subject;
 import com.eduflow.backend.mapper.SubjectMapper;
+import com.eduflow.backend.repository.AttendanceRecordRepository;
 import com.eduflow.backend.repository.SemesterRepository;
 import com.eduflow.backend.repository.SubjectRepository;
+import com.eduflow.backend.repository.TeacherAssignmentRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +29,8 @@ public class SubjectService {
 
     private final SubjectRepository subjectRepository;
     private final SemesterRepository semesterRepository;
+    private final TeacherAssignmentRepository teacherAssignmentRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
 
     // CREATE SUBJECT
     @Transactional
@@ -134,5 +138,62 @@ public class SubjectService {
         Subject updatedSubject = subjectRepository.save(subject);
 
         return SubjectMapper.toResponse(updatedSubject);
+    }
+
+    // DEACTIVATE SUBJECT
+    @Transactional
+    public SubjectResponse deactivate(UUID id) {
+
+        Subject subject = subjectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Subject not found"
+                ));
+
+        subject.deactivate();
+
+        return SubjectMapper.toResponse(subject);
+    }
+
+    // ACTIVATE SUBJECT
+    @Transactional
+    public SubjectResponse activate(UUID id) {
+
+        Subject subject = subjectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Subject not found"
+                ));
+
+        subject.activate();
+
+        return SubjectMapper.toResponse(subject);
+    }
+
+    // DELETE SUBJECT (IF UNUSED)
+    @Transactional
+    public void delete(UUID id) {
+
+        Subject subject = subjectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Subject not found"
+                ));
+
+        if (teacherAssignmentRepository.existsBySubject_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: teacher assignments exist for this subject. Use deactivate instead."
+            );
+        }
+
+        if (!attendanceRecordRepository.findBySubjectId(id).isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: attendance records exist for this subject. Use deactivate instead."
+            );
+        }
+
+        subjectRepository.delete(subject);
     }
 }

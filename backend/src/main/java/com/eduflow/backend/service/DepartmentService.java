@@ -17,6 +17,8 @@ import com.eduflow.backend.entity.Role;
 import com.eduflow.backend.entity.Teacher;
 import com.eduflow.backend.entity.User;
 import com.eduflow.backend.repository.DepartmentHodAssignmentRepository;
+import com.eduflow.backend.repository.DepartmentRepository;
+import com.eduflow.backend.repository.ProgrammeRepository;
 import com.eduflow.backend.repository.TeacherRepository;
 import com.eduflow.backend.repository.UserRepository;
 
@@ -36,6 +38,7 @@ public class DepartmentService {
     private final TeacherRepository teacherRepository;
     private final UserRepository userRepository;
     private final DepartmentHodAssignmentRepository hodAssignmentRepository;
+    private final ProgrammeRepository programmeRepository;
 
     @Transactional
     public DepartmentResponse createDepartment(CreateDepartmentRequest request) {
@@ -59,7 +62,8 @@ public class DepartmentService {
         return new DepartmentResponse(
                 saved.getId(),
                 saved.getName(),
-                saved.getCode()
+                saved.getCode(),
+                saved.isActive()
         );
     }
 
@@ -70,7 +74,8 @@ public class DepartmentService {
                 .map(department -> new DepartmentResponse(
                         department.getId(),
                         department.getName(),
-                        department.getCode()
+                        department.getCode(),
+                        department.isActive()
                 ))
                 .toList();
     }
@@ -87,7 +92,8 @@ public class DepartmentService {
         return new DepartmentResponse(
                 department.getId(),
                 department.getName(),
-                department.getCode()
+                department.getCode(),
+                department.isActive()
         );
     }
 
@@ -219,4 +225,70 @@ public class DepartmentService {
         );
     }
 
+    // DEACTIVATE DEPARTMENT
+    @Transactional
+    public DepartmentResponse deactivateDepartment(UUID departmentId) {
+
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Department not found"
+                ));
+
+        department.deactivate();
+
+        return new DepartmentResponse(
+                department.getId(),
+                department.getName(),
+                department.getCode(),
+                department.isActive()
+        );
+    }
+
+    // ACTIVATE DEPARTMENT
+    @Transactional
+    public DepartmentResponse activateDepartment(UUID departmentId) {
+
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Department not found"
+                ));
+
+        department.activate();
+
+        return new DepartmentResponse(
+                department.getId(),
+                department.getName(),
+                department.getCode(),
+                department.isActive()
+        );
+    }
+
+    // DELETE DEPARTMENT (IF UNUSED)
+    @Transactional
+    public void deleteDepartment(UUID departmentId) {
+
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Department not found"
+                ));
+
+        if (programmeRepository.existsByDepartment_Id(departmentId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: programmes exist under this department. Use deactivate instead."
+            );
+        }
+
+        if (teacherRepository.existsByDepartmentId(departmentId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: teachers exist in this department. Use deactivate instead."
+            );
+        }
+
+        departmentRepository.delete(department);
+    }
 }

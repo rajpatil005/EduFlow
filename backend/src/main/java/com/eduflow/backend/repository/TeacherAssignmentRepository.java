@@ -29,4 +29,8 @@ public interface TeacherAssignmentRepository
     List<TeacherAssignment> findAllByDivision_Id(UUID divisionId);
 
     List<TeacherAssignment> findAllByAcademicYear_Id(UUID academicYearId);
+
+    boolean existsByDivision_Id(UUID divisionId);
+
+    boolean existsBySubject_Id(UUID subjectId);
 }

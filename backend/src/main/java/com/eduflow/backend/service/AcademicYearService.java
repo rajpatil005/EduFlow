@@ -102,5 +102,23 @@ public class AcademicYearService {
 
         return AcademicYearMapper.toResponse(savedAcademicYear);
     }
+
+    // Deactivate Academic Year
+    @Transactional
+    public AcademicYearResponse deactivateAcademicYear(UUID id) {
+
+        AcademicYear academicYear = academicYearRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Academic year not found"
+                ));
+
+        academicYear.setIsActive(false);
+
+        AcademicYear savedAcademicYear =
+                academicYearRepository.save(academicYear);
+
+        return AcademicYearMapper.toResponse(savedAcademicYear);
+    }
 }
 

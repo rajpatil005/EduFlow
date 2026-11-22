@@ -12,6 +12,7 @@ import com.eduflow.backend.entity.User;
 
 import com.eduflow.backend.mapper.StudentMapper;
 
+import com.eduflow.backend.repository.AttendanceRecordRepository;
 import com.eduflow.backend.repository.DivisionRepository;
 import com.eduflow.backend.repository.StudentRepository;
 import com.eduflow.backend.repository.UserRepository;
@@ -34,6 +35,7 @@ public class StudentService {
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
     private final DivisionRepository divisionRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
     private final StudentMapper studentMapper;
     private final PasswordEncoder passwordEncoder;
 
@@ -221,6 +223,28 @@ public class StudentService {
 
         // Also enable the associated user account
         student.getUser().activate();
+    }
+
+    // DELETE STUDENT (TYPO FIX ONLY)
+    @Transactional
+    public void deleteStudent(UUID id) {
+
+        Student student = findStudent(id);
+
+        boolean hasAttendance = !attendanceRecordRepository
+                .findByStudentId(id)
+                .isEmpty();
+
+        if (hasAttendance) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: student has attendance records. Use deactivate instead."
+            );
+        }
+
+        User user = student.getUser();
+        studentRepository.delete(student);
+        userRepository.delete(user);
     }
 
     // COMMON STUDENT LOOKUP

@@ -32,4 +32,15 @@ public class Programme {
             foreignKey = @ForeignKey(name = "fk_programmes_department")
     )
     private Department department;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
 }

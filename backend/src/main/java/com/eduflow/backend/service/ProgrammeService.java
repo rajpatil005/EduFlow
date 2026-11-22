@@ -9,6 +9,7 @@ import com.eduflow.backend.entity.Programme;
 import com.eduflow.backend.mapper.ProgrammeMapper;
 import com.eduflow.backend.repository.DepartmentRepository;
 import com.eduflow.backend.repository.ProgrammeRepository;
+import com.eduflow.backend.repository.SemesterRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +28,7 @@ public class ProgrammeService {
 
     private final ProgrammeRepository programmeRepository;
     private final DepartmentRepository departmentRepository;
+    private final SemesterRepository semesterRepository;
 
 
     // CREATE PROGRAMME
@@ -140,5 +142,55 @@ public class ProgrammeService {
         Programme updatedProgramme = programmeRepository.save(programme);
 
         return ProgrammeMapper.toResponse(updatedProgramme);
+    }
+
+    // DEACTIVATE PROGRAMME
+    @Transactional
+    public ProgrammeResponse deactivate(UUID id) {
+
+        Programme programme = programmeRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Programme not found"
+                ));
+
+        programme.deactivate();
+
+        return ProgrammeMapper.toResponse(programme);
+    }
+
+    // ACTIVATE PROGRAMME
+    @Transactional
+    public ProgrammeResponse activate(UUID id) {
+
+        Programme programme = programmeRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Programme not found"
+                ));
+
+        programme.activate();
+
+        return ProgrammeMapper.toResponse(programme);
+    }
+
+    // DELETE PROGRAMME (IF UNUSED)
+    @Transactional
+    public void delete(UUID id) {
+
+        Programme programme = programmeRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Programme not found"
+                ));
+
+        if (semesterRepository.existsByProgramme_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: semesters exist under this programme. Use deactivate instead."
+            );
+        }
+
+        programmeRepository.delete(programme);
     }
 }

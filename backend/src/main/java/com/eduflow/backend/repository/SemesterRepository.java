@@ -18,4 +18,6 @@ public interface SemesterRepository extends JpaRepository<Semester, UUID> {
     );
 
     List<Semester> findAllByProgramme_Id(UUID programmeId);
+
+    boolean existsByProgramme_Id(UUID programmeId);
 }

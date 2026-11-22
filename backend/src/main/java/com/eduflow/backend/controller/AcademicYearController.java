@@ -58,4 +58,14 @@ public class AcademicYearController {
                 academicYearService.activateAcademicYear(id)
         );
     }
+
+    // Deactivate Academic Year
+    @PatchMapping("/{id}/deactivate")
+    public ResponseEntity<AcademicYearResponse> deactivateAcademicYear(
+            @PathVariable UUID id) {
+
+        return ResponseEntity.ok(
+                academicYearService.deactivateAcademicYear(id)
+        );
+    }
 }

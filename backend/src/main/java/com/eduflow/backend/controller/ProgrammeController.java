@@ -82,4 +82,29 @@ public class ProgrammeController {
                 programmeService.updateProgramme(id, request)
         );
     }
+
+    // DEACTIVATE PROGRAMME
+    @PatchMapping("/programmes/{id}/deactivate")
+    public ResponseEntity<ProgrammeResponse> deactivate(
+            @PathVariable UUID id
+    ) {
+        return ResponseEntity.ok(programmeService.deactivate(id));
+    }
+
+    // ACTIVATE PROGRAMME
+    @PatchMapping("/programmes/{id}/activate")
+    public ResponseEntity<ProgrammeResponse> activate(
+            @PathVariable UUID id
+    ) {
+        return ResponseEntity.ok(programmeService.activate(id));
+    }
+
+    // DELETE PROGRAMME
+    @DeleteMapping("/programmes/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID id
+    ) {
+        programmeService.delete(id);
+    }
 }
