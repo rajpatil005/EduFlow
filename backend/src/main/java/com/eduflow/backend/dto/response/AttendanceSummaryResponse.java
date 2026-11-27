@@ -1,5 +1,4 @@
-package com.eduflow.backend.dto;
-
+package com.eduflow.backend.dto.response;
 public record AttendanceSummaryResponse(
         Long sessionId,
 
