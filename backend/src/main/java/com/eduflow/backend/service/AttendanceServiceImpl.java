@@ -1,8 +1,8 @@
 
 package com.eduflow.backend.service;
 
-import com.eduflow.backend.dto.AttendanceRecordRequest;
-import com.eduflow.backend.dto.AttendanceRecordResponse;
+import com.eduflow.backend.dto.request.AttendanceRecordRequest;
+import com.eduflow.backend.dto.response.AttendanceRecordResponse;
 import com.eduflow.backend.entity.AttendanceRecord;
 import com.eduflow.backend.mapper.AttendanceMapper;
 import com.eduflow.backend.repository.AttendanceRecordRepository;

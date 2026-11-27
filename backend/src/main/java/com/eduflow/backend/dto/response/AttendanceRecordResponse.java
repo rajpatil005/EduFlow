@@ -1,5 +1,5 @@
 
-package com.eduflow.backend.dto;
+package com.eduflow.backend.dto.response;
 
 import com.eduflow.backend.entity.AttendanceStatus;
 

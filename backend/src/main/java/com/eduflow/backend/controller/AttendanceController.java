@@ -1,8 +1,8 @@
 
 package com.eduflow.backend.controller;
 
-import com.eduflow.backend.dto.AttendanceRecordRequest;
-import com.eduflow.backend.dto.AttendanceRecordResponse;
+import com.eduflow.backend.dto.request.AttendanceRecordRequest;
+import com.eduflow.backend.dto.response.AttendanceRecordResponse;
 import com.eduflow.backend.service.AttendanceService;
 
 import jakarta.validation.Valid;

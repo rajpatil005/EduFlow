@@ -1,5 +1,5 @@
 
-package com.eduflow.backend.dto;
+package com.eduflow.backend.dto.request;
 
 import com.eduflow.backend.entity.AttendanceStatus;
 import jakarta.validation.constraints.NotNull;
