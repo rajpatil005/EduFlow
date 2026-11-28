@@ -14,4 +14,10 @@ public interface ProgrammeRepository extends JpaRepository<Programme, UUID> {
     boolean existsByCodeAndIdNot(String code, UUID id);
 
     List<Programme> findAllByDepartment_Id(UUID departmentId);
+
+    boolean existsByDepartment_Id(UUID departmentId);
+
+    List<Programme> findAllByActiveTrue();
+
+    List<Programme> findAllByDepartment_IdAndActiveTrue(UUID departmentId);
 }

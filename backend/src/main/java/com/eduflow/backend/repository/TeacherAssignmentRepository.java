@@ -36,4 +36,8 @@ public interface TeacherAssignmentRepository
             UUID id,
             UUID userId
     );
+
+    boolean existsByDivision_Id(UUID divisionId);
+
+    boolean existsBySubject_Id(UUID subjectId);
 }

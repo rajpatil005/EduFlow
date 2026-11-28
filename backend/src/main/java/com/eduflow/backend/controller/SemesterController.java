@@ -80,4 +80,13 @@ public class SemesterController {
                 semesterService.updateSemester(id, request)
         );
     }
+
+
+    // DELETE SEMESTER
+    @DeleteMapping("/semesters/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSemester(@PathVariable UUID id) {
+
+        semesterService.deleteSemester(id);
+    }
 }

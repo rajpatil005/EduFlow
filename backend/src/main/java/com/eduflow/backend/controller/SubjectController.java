@@ -59,4 +59,29 @@ public class SubjectController {
     ) {
         return subjectService.update(id, request);
     }
+
+    // DEACTIVATE SUBJECT
+    @PatchMapping("/subjects/{id}/deactivate")
+    public SubjectResponse deactivate(
+            @PathVariable UUID id
+    ) {
+        return subjectService.deactivate(id);
+    }
+
+    // ACTIVATE SUBJECT
+    @PatchMapping("/subjects/{id}/activate")
+    public SubjectResponse activate(
+            @PathVariable UUID id
+    ) {
+        return subjectService.activate(id);
+    }
+
+    // DELETE SUBJECT
+    @DeleteMapping("/subjects/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID id
+    ) {
+        subjectService.delete(id);
+    }
 }

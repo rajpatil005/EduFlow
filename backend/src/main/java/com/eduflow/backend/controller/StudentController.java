@@ -99,4 +99,16 @@ public class StudentController {
 
         studentService.activateStudent(id);
     }
+
+    // DELETE STUDENT (TYPO FIX)
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteStudent(
+            @PathVariable UUID id
+    ) {
+
+        log.info("StudentController: delete student, id={}", id);
+
+        studentService.deleteStudent(id);
+    }
 }

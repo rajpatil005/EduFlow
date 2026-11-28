@@ -36,4 +36,26 @@ public class DepartmentController {
                 authentication.getName()
         );
     }
+
+    @PatchMapping("/{departmentId}/deactivate")
+    public DepartmentResponse deactivateDepartment(
+            @PathVariable UUID departmentId) {
+
+        return departmentService.deactivateDepartment(departmentId);
+    }
+
+    @PatchMapping("/{departmentId}/activate")
+    public DepartmentResponse activateDepartment(
+            @PathVariable UUID departmentId) {
+
+        return departmentService.activateDepartment(departmentId);
+    }
+
+    @DeleteMapping("/{departmentId}")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void deleteDepartment(
+            @PathVariable UUID departmentId) {
+
+        departmentService.deleteDepartment(departmentId);
+    }
 }

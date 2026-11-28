@@ -8,6 +8,16 @@ public record ProgrammeResponse(
         String name,
         String code,
         UUID departmentId,
-        String departmentName
+        String departmentName,
+        boolean active
 ) {
+    public ProgrammeResponse(
+            UUID id,
+            String name,
+            String code,
+            UUID departmentId,
+            String departmentName
+    ) {
+        this(id, name, code, departmentId, departmentName, true);
+    }
 }

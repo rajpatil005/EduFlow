@@ -16,7 +16,8 @@ public class SubjectMapper {
                 subject.getSemester().getId(),
                 subject.getSemester().getName(),
                 subject.getSemester().getNumber(),
-                subject.getSemester().getProgramme().getName()
+                subject.getSemester().getProgramme().getName(),
+                subject.isActive()
         );
     }
 }

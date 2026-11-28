@@ -93,4 +93,29 @@ public class AdminController {
 
         teacherService.activateTeacher(teacherId);
     }
+
+    @PatchMapping("/departments/{departmentId}/deactivate")
+    public DepartmentResponse deactivateDepartment(
+            @PathVariable UUID departmentId
+    ) {
+        log.info("AdminController: deactivate department, departmentId={}", departmentId);
+        return departmentService.deactivateDepartment(departmentId);
+    }
+
+    @PatchMapping("/departments/{departmentId}/activate")
+    public DepartmentResponse activateDepartment(
+            @PathVariable UUID departmentId
+    ) {
+        log.info("AdminController: activate department, departmentId={}", departmentId);
+        return departmentService.activateDepartment(departmentId);
+    }
+
+    @DeleteMapping("/departments/{departmentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDepartment(
+            @PathVariable UUID departmentId
+    ) {
+        log.info("AdminController: delete department, departmentId={}", departmentId);
+        departmentService.deleteDepartment(departmentId);
+    }
 }

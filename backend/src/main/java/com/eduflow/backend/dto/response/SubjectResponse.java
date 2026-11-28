@@ -11,6 +11,19 @@ public record SubjectResponse(
         UUID semesterId,
         String semesterName,
         Integer semesterNumber,
-        String programmeName
+        String programmeName,
+        boolean active
 ) {
+    public SubjectResponse(
+            UUID id,
+            String name,
+            String code,
+            Integer credits,
+            UUID semesterId,
+            String semesterName,
+            Integer semesterNumber,
+            String programmeName
+    ) {
+        this(id, name, code, credits, semesterId, semesterName, semesterNumber, programmeName, true);
+    }
 }

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "84d945f6-76cc-4caf-840c-37bf3224eb89",
     "name": "eduFlow",
-    "description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n• Group related requests\n• Test your API in real-world scenarios\n• Document and share your requests\n\nUpdate the name and overview whenever you’re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
+    "description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n\u2022 Group related requests\n\u2022 Test your API in real-world scenarios\n\u2022 Document and share your requests\n\nUpdate the name and overview whenever you\u2019re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "51472774",
     "_collection_link": "https://go.postman.co/collection/51472774-84d945f6-76cc-4caf-840c-37bf3224eb89?source=collection_link"
@@ -282,6 +282,32 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "deactivate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/academic-years/9958630e-f32e-4915-a705-3777fdf9d61b/deactivate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "academic-years",
+                    "9958630e-f32e-4915-a705-3777fdf9d61b",
+                    "deactivate"
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -331,6 +357,80 @@
                     "departments",
                     "1c0b339b-af5b-40ed-949d-4accc04521ce",
                     "overview"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "deactivate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departments/1c0b339b-af5b-40ed-949d-4accc04521ce/deactivate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departments",
+                    "1c0b339b-af5b-40ed-949d-4accc04521ce",
+                    "deactivate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "activate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departments/1c0b339b-af5b-40ed-949d-4accc04521ce/activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departments",
+                    "1c0b339b-af5b-40ed-949d-4accc04521ce",
+                    "activate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departments/1c0b339b-af5b-40ed-949d-4accc04521ce",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departments",
+                    "1c0b339b-af5b-40ed-949d-4accc04521ce"
                   ]
                 }
               },
@@ -442,6 +542,83 @@
                     }
                   }
                 },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/programmes/d1b68e75-29aa-4e76-b9e5-2d2adc055e32",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "programmes",
+                    "d1b68e75-29aa-4e76-b9e5-2d2adc055e32"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "deactivate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/programmes/d1b68e75-29aa-4e76-b9e5-2d2adc055e32/deactivate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "programmes",
+                    "d1b68e75-29aa-4e76-b9e5-2d2adc055e32",
+                    "deactivate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "activate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/programmes/d1b68e75-29aa-4e76-b9e5-2d2adc055e32/activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "programmes",
+                    "d1b68e75-29aa-4e76-b9e5-2d2adc055e32",
+                    "activate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/admin/programmes/d1b68e75-29aa-4e76-b9e5-2d2adc055e32",
                   "host": [
@@ -603,6 +780,31 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/semesters/1d132b84-bc0c-4300-a9cb-7ec72baa2644",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "semesters",
+                    "1d132b84-bc0c-4300-a9cb-7ec72baa2644"
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -709,6 +911,31 @@
                     }
                   }
                 },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/divisions/5026206d-5dd6-4557-9115-ae5309965ffa",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "divisions",
+                    "5026206d-5dd6-4557-9115-ae5309965ffa"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/admin/divisions/5026206d-5dd6-4557-9115-ae5309965ffa",
                   "host": [
@@ -866,6 +1093,83 @@
                     "semesters",
                     "d1d01967-e32d-479e-a649-b318cd7a120a",
                     "subjects"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "deactivate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/subjects/ff9f37ff-89b9-432f-85ba-a0bc497c1bc9/deactivate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "subjects",
+                    "ff9f37ff-89b9-432f-85ba-a0bc497c1bc9",
+                    "deactivate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "activate",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/subjects/ff9f37ff-89b9-432f-85ba-a0bc497c1bc9/activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "subjects",
+                    "ff9f37ff-89b9-432f-85ba-a0bc497c1bc9",
+                    "activate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/subjects/ff9f37ff-89b9-432f-85ba-a0bc497c1bc9",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "subjects",
+                    "ff9f37ff-89b9-432f-85ba-a0bc497c1bc9"
                   ]
                 }
               },
@@ -1158,6 +1462,31 @@
                     }
                   }
                 },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/teacher-assignments/37f734c1-e6b0-411e-b134-e367b1eed6cf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "teacher-assignments",
+                    "37f734c1-e6b0-411e-b134-e367b1eed6cf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/admin/teacher-assignments/37f734c1-e6b0-411e-b134-e367b1eed6cf",
                   "host": [
@@ -1498,6 +1827,31 @@
                     "students",
                     "33995e28-d471-453d-a1a3-a3d2f5356e34",
                     "deactivate"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "delete",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/students/33995e28-d471-453d-a1a3-a3d2f5356e34",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "students",
+                    "33995e28-d471-453d-a1a3-a3d2f5356e34"
                   ]
                 }
               },

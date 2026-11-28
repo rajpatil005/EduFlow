@@ -37,4 +37,6 @@ public interface StudentRepository
     List<Student> findAllByDivision_IdAndActiveTrueOrderByRollNoAsc(
             UUID divisionId
     );
+
+    boolean existsByDivision_Id(UUID divisionId);
 }

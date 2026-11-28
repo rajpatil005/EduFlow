@@ -80,4 +80,13 @@ public class DivisionController {
                 divisionService.updateDivision(id, request)
         );
     }
+
+
+    // DELETE DIVISION
+    @DeleteMapping("/divisions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDivision(@PathVariable UUID id) {
+
+        divisionService.deleteDivision(id);
+    }
 }

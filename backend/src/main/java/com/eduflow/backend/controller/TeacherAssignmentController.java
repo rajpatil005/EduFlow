@@ -78,4 +78,13 @@ public class TeacherAssignmentController {
     ) {
         return teacherAssignmentService.update(id, request);
     }
+
+    // DELETE ASSIGNMENT
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID id
+    ) {
+        teacherAssignmentService.delete(id);
+    }
 }

@@ -21,4 +21,6 @@ public interface DivisionRepository extends JpaRepository<Division, UUID> {
     );
 
     List<Division> findAllBySemester_Id(UUID semesterId);
+
+    boolean existsBySemester_Id(UUID semesterId);
 }

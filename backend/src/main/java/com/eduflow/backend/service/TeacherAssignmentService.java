@@ -13,6 +13,7 @@ import com.eduflow.backend.entity.TeacherAssignment;
 import com.eduflow.backend.mapper.TeacherAssignmentMapper;
 
 import com.eduflow.backend.repository.AcademicYearRepository;
+import com.eduflow.backend.repository.AttendanceRecordRepository;
 import com.eduflow.backend.repository.DivisionRepository;
 import com.eduflow.backend.repository.SubjectRepository;
 import com.eduflow.backend.repository.TeacherAssignmentRepository;
@@ -38,6 +39,7 @@ public class TeacherAssignmentService {
     private final SubjectRepository subjectRepository;
     private final DivisionRepository divisionRepository;
     private final AcademicYearRepository academicYearRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
 
     // CREATE TEACHER ASSIGNMENT
     @Transactional
@@ -307,5 +309,30 @@ public class TeacherAssignmentService {
     private String normalizeAssignmentType(String assignmentType) {
 
         return assignmentType.trim().toUpperCase(Locale.ROOT);
+    }
+
+    // DELETE TEACHER ASSIGNMENT
+    @Transactional
+    public void delete(UUID id) {
+
+        TeacherAssignment assignment =
+                teacherAssignmentRepository.findById(id)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Teacher assignment not found"
+                        ));
+
+        boolean hasAttendance = !attendanceRecordRepository
+                .findByTeacherAssignmentId(id)
+                .isEmpty();
+
+        if (hasAttendance) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: attendance has already been recorded for this assignment"
+            );
+        }
+
+        teacherAssignmentRepository.delete(assignment);
     }
 }

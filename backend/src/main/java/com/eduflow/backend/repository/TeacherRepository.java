@@ -16,5 +16,7 @@ public interface TeacherRepository
 
     List<Teacher> findAllByDepartmentId(UUID departmentId);
 
+    boolean existsByDepartmentId(UUID departmentId);
+
     Optional<Teacher> findByUserId(UUID userId);
 }

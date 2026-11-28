@@ -9,6 +9,8 @@ import com.eduflow.backend.entity.Semester;
 import com.eduflow.backend.mapper.DivisionMapper;
 import com.eduflow.backend.repository.DivisionRepository;
 import com.eduflow.backend.repository.SemesterRepository;
+import com.eduflow.backend.repository.StudentRepository;
+import com.eduflow.backend.repository.TeacherAssignmentRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +29,8 @@ public class DivisionService {
 
     private final DivisionRepository divisionRepository;
     private final SemesterRepository semesterRepository;
+    private final StudentRepository studentRepository;
+    private final TeacherAssignmentRepository teacherAssignmentRepository;
 
 
     // CREATE DIVISION
@@ -143,5 +147,32 @@ public class DivisionService {
         Division updatedDivision = divisionRepository.save(division);
 
         return DivisionMapper.toResponse(updatedDivision);
+    }
+
+    // DELETE DIVISION
+    @Transactional
+    public void deleteDivision(UUID id) {
+
+        Division division = divisionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Division not found"
+                ));
+
+        if (studentRepository.existsByDivision_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: students are enrolled in this division"
+            );
+        }
+
+        if (teacherAssignmentRepository.existsByDivision_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: teacher assignments exist for this division"
+            );
+        }
+
+        divisionRepository.delete(division);
     }
 }

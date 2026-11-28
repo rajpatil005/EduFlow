@@ -14,4 +14,10 @@ public interface SubjectRepository extends JpaRepository<Subject, UUID> {
     boolean existsByCodeAndIdNot(String code, UUID id);
 
     List<Subject> findAllBySemester_Id(UUID semesterId);
+
+    boolean existsBySemester_Id(UUID semesterId);
+
+    List<Subject> findAllByActiveTrue();
+
+    List<Subject> findAllBySemester_IdAndActiveTrue(UUID semesterId);
 }
