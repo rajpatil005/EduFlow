@@ -10,5 +10,18 @@ public record AssessmentComponentResponse(
         String name,
         Integer maxMarks,
         Integer weightage,
-        Integer displayOrder
-) {}
+        Integer displayOrder,
+        boolean active
+) {
+    public AssessmentComponentResponse(
+            UUID id,
+            UUID subjectId,
+            String code,
+            String name,
+            Integer maxMarks,
+            Integer weightage,
+            Integer displayOrder
+    ) {
+        this(id, subjectId, code, name, maxMarks, weightage, displayOrder, true);
+    }
+}

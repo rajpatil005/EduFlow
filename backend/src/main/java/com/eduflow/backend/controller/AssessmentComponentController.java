@@ -32,9 +32,10 @@ public class AssessmentComponentController {
 
     @GetMapping
     public List<AssessmentComponentResponse> getAll(
-            @RequestParam(required = false) UUID subjectId
+            @RequestParam(required = false) UUID subjectId,
+            @RequestParam(required = false, defaultValue = "false") boolean activeOnly
     ) {
-        return service.getAll(subjectId);
+        return service.getAll(subjectId, activeOnly);
     }
 
     @PutMapping("/{id}")
@@ -43,5 +44,21 @@ public class AssessmentComponentController {
             @Valid @RequestBody UpdateAssessmentComponentRequest request
     ) {
         return service.update(id, request);
+    }
+
+    @PatchMapping("/{id}/deactivate")
+    public AssessmentComponentResponse deactivate(@PathVariable UUID id) {
+        return service.deactivate(id);
+    }
+
+    @PatchMapping("/{id}/activate")
+    public AssessmentComponentResponse activate(@PathVariable UUID id) {
+        return service.activate(id);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        service.delete(id);
     }
 }

@@ -18,7 +18,8 @@ public class AssessmentComponentMapper {
                 component.getName(),
                 component.getMaxMarks(),
                 component.getWeightage(),
-                component.getDisplayOrder()
+                component.getDisplayOrder(),
+                component.isActive()
         );
     }
 }

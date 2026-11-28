@@ -7,6 +7,7 @@ import com.eduflow.backend.dto.response.AssessmentComponentResponse;
 import com.eduflow.backend.entity.AssessmentComponent;
 import com.eduflow.backend.mapper.AssessmentComponentMapper;
 import com.eduflow.backend.repository.AssessmentComponentRepository;
+import com.eduflow.backend.repository.AssessmentRepository;
 import com.eduflow.backend.repository.SubjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ import java.util.UUID;
 public class AssessmentComponentService {
 
     private final AssessmentComponentRepository componentRepository;
+    private final AssessmentRepository assessmentRepository;
     private final SubjectRepository subjectRepository;
     private final AssessmentComponentMapper mapper;
 
@@ -55,10 +57,20 @@ public class AssessmentComponentService {
     }
 
     @Transactional(readOnly = true)
-    public List<AssessmentComponentResponse> getAll(UUID subjectId) {
-        List<AssessmentComponent> components = subjectId == null
-                ? componentRepository.findAll()
-                : componentRepository.findAllBySubject_IdOrderByDisplayOrderAsc(subjectId);
+    public List<AssessmentComponentResponse> getAll(
+            UUID subjectId,
+            boolean activeOnly
+    ) {
+        List<AssessmentComponent> components;
+        if (subjectId == null) {
+            components = activeOnly
+                    ? componentRepository.findAllByActiveTrue()
+                    : componentRepository.findAll();
+        } else {
+            components = activeOnly
+                    ? componentRepository.findAllBySubject_IdAndActiveTrueOrderByDisplayOrderAsc(subjectId)
+                    : componentRepository.findAllBySubject_IdOrderByDisplayOrderAsc(subjectId);
+        }
 
         return components.stream().map(mapper::toResponse).toList();
     }
@@ -68,10 +80,7 @@ public class AssessmentComponentService {
             UUID id,
             UpdateAssessmentComponentRequest request
     ) {
-        AssessmentComponent component = componentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Assessment component not found"
-                ));
+        AssessmentComponent component = getComponentById(id);
 
         var subject = subjectRepository.findById(request.subjectId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -96,5 +105,40 @@ public class AssessmentComponentService {
         );
 
         return mapper.toResponse(component);
+    }
+
+    @Transactional
+    public AssessmentComponentResponse deactivate(UUID id) {
+        AssessmentComponent component = getComponentById(id);
+        component.deactivate();
+        return mapper.toResponse(component);
+    }
+
+    @Transactional
+    public AssessmentComponentResponse activate(UUID id) {
+        AssessmentComponent component = getComponentById(id);
+        component.activate();
+        return mapper.toResponse(component);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        AssessmentComponent component = getComponentById(id);
+
+        if (assessmentRepository.existsByAssessmentComponent_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: assessments exist for this component. Use deactivate instead."
+            );
+        }
+
+        componentRepository.delete(component);
+    }
+
+    private AssessmentComponent getComponentById(UUID id) {
+        return componentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Assessment component not found"
+                ));
     }
 }

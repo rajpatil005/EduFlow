@@ -40,6 +40,9 @@ public class AssessmentComponent {
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     public AssessmentComponent(
             Subject subject,
             String code,
@@ -70,5 +73,13 @@ public class AssessmentComponent {
         this.maxMarks = maxMarks;
         this.weightage = weightage;
         this.displayOrder = displayOrder;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
     }
 }

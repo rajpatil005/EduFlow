@@ -91,4 +91,13 @@ public class AssessmentController {
     ) {
         return service.submit(id, authentication.getName());
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+        service.delete(id, authentication.getName());
+    }
 }

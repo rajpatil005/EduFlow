@@ -30,6 +30,8 @@ public interface AssessmentRepository
             UUID assignmentId
     );
 
+    boolean existsByAssessmentComponent_Id(UUID assessmentComponentId);
+
     // HOD queries
 
     List<Assessment>

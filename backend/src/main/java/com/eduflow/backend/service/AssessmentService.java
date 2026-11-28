@@ -55,6 +55,13 @@ public class AssessmentService {
                         "Assessment component not found"
                 ));
 
+        if (!component.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot create assessment for an inactive assessment component"
+            );
+        }
+
         if (!component.getSubject().getId()
                 .equals(assignment.getSubject().getId())) {
             throw new ResponseStatusException(
@@ -286,6 +293,31 @@ public class AssessmentService {
         assessment.submit();
 
         return mapper.toResponse(assessment);
+    }
+
+    @Transactional
+    public void delete(
+            UUID id,
+            String teacherEmail
+    ) {
+        Assessment assessment = getOwnedAssessment(id, teacherEmail);
+
+        if (assessment.getStatus() == AssessmentStatus.SUBMITTED ||
+                assessment.getStatus() == AssessmentStatus.APPROVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Submitted or approved assessments cannot be deleted"
+            );
+        }
+
+        if (markRepository.existsByAssessment_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete: marks have already been entered for this assessment"
+            );
+        }
+
+        assessmentRepository.delete(assessment);
     }
 
     private Assessment getOwnedAssessment(

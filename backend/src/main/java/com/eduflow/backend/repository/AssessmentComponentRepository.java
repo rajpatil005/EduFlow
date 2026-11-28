@@ -14,6 +14,12 @@ public interface AssessmentComponentRepository
             UUID subjectId
     );
 
+    List<AssessmentComponent> findAllByActiveTrue();
+
+    List<AssessmentComponent> findAllBySubject_IdAndActiveTrueOrderByDisplayOrderAsc(
+            UUID subjectId
+    );
+
     boolean existsBySubject_IdAndCodeIgnoreCase(UUID subjectId, String code);
 
     boolean existsBySubject_IdAndCodeIgnoreCaseAndIdNot(
