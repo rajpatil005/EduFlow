@@ -12,6 +12,7 @@ import com.eduflow.backend.dto.response.HodAssignmentResponse;
 import com.eduflow.backend.service.DepartmentHodAssignmentService;
 
 import org.springframework.security.core.Authentication;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -53,6 +54,17 @@ public class AdminController {
         log.info("AdminController: create teacher request received");
 
         return teacherService.createTeacher(request);
+    }
+
+    @GetMapping("/teachers")
+    public List<TeacherResponse> getAllTeachers(
+            @RequestParam(required = false) UUID departmentId,
+            @RequestParam(required = false, defaultValue = "false") boolean activeOnly
+    ) {
+        log.info("AdminController: get all teachers, departmentId={}, activeOnly={}",
+                departmentId, activeOnly);
+
+        return teacherService.getAllTeachers(departmentId, activeOnly);
     }
 
     @PostMapping("/departments/{departmentId}/hod")

@@ -8,5 +8,17 @@ public record TeacherResponse(
         String name,
         String email,
         String employeeId,
-        UUID departmentId
-) {}
+        UUID departmentId,
+        boolean active
+) {
+    public TeacherResponse(
+            UUID id,
+            UUID userId,
+            String name,
+            String email,
+            String employeeId,
+            UUID departmentId
+    ) {
+        this(id, userId, name, email, employeeId, departmentId, true);
+    }
+}

@@ -18,7 +18,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -78,8 +83,45 @@ public class TeacherService {
                 savedUser.getName(),
                 savedUser.getEmail(),
                 savedTeacher.getEmployeeId(),
-                savedTeacher.getDepartmentId()
+                savedTeacher.getDepartmentId(),
+                savedUser.isActive()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherResponse> getAllTeachers(UUID departmentId, boolean activeOnly) {
+        List<Teacher> teachers = departmentId == null
+                ? teacherRepository.findAll()
+                : teacherRepository.findAllByDepartmentId(departmentId);
+
+        List<UUID> userIds = teachers.stream()
+                .map(Teacher::getUserId)
+                .toList();
+
+        Map<UUID, User> usersById = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+
+        return teachers.stream()
+                .map(teacher -> {
+                    User user = usersById.get(teacher.getUserId());
+                    if (user == null) {
+                        throw new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Teacher user account not found"
+                        );
+                    }
+                    return new TeacherResponse(
+                            teacher.getId(),
+                            user.getId(),
+                            user.getName(),
+                            user.getEmail(),
+                            teacher.getEmployeeId(),
+                            teacher.getDepartmentId(),
+                            user.isActive()
+                    );
+                })
+                .filter(response -> !activeOnly || response.active())
+                .toList();
     }
 
     @Transactional
