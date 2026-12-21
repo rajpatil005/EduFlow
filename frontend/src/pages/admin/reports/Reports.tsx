@@ -24,7 +24,7 @@ export default function AdminReports() {
     loadData();
   }, []);
 
-  // Mock Data (Backend yet na yet, he demo data disel)
+  // Mock Data
   const mockStats = [
     { id: '1', deptName: 'Computer Science', programmeName: 'BSC-CS', students: 450, teachers: 15, avgAttendance: '85%' },
     { id: '2', deptName: 'Information Technology', programmeName: 'BSC-IT', students: 300, teachers: 10, avgAttendance: '78%' },
@@ -32,9 +32,9 @@ export default function AdminReports() {
   ];
 
   // Filter logic
-  const filteredData = selectedDept 
-    ? mockStats.filter(s => s.deptName === depts.find(d => d.id === selectedDept)?.name)
-    : mockStats;
+  const filteredData = selectedDept
+      ? mockStats.filter(s => s.deptName === depts.find(d => d.id === selectedDept)?.name)
+      : mockStats;
 
   // Excel Export Logic
   const exportExcel = () => {
@@ -63,31 +63,31 @@ export default function AdminReports() {
   ];
 
   return (
-    <div>
-      <PageHeader 
-        title="Global Reports" 
-        subtitle="Overview of all departments and programmes"
-        actions={<Button onClick={exportExcel}>📊 Download Excel</Button>}
-      />
+      <div>
+        <PageHeader
+            title="Global Reports"
+            subtitle="Overview of all departments and programmes"
+            actions={<Button onClick={exportExcel}>📊 Download Excel</Button>}
+        />
 
-      <Card className="mb-5">
-        <CardBody>
-          <div className="w-64">
-            <Select value={selectedDept} onChange={e => setSelectedDept(e.target.value)}>
-              <option value="">All Departments</option>
-              {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-          </div>
-        </CardBody>
-      </Card>
+        <Card className="mb-5">
+          <CardBody>
+            <div className="w-64">
+              <Select value={selectedDept} onChange={e => setSelectedDept(e.target.value)}>
+                <option value="">All Departments</option>
+                {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </div>
+          </CardBody>
+        </Card>
 
-      <DataTable 
-        columns={columns} 
-        data={filteredData} 
-        keyField="id" 
-        loading={loading}
-        emptyTitle="No records found" 
-      />
-    </div>
+        <DataTable
+            columns={columns}
+            data={filteredData}
+            keyField="id"
+            loading={loading}
+            emptyTitle="No records found"
+        />
+      </div>
   );
 }

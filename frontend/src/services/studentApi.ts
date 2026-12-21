@@ -1,33 +1,29 @@
+import axios from 'axios';
 import api from './api';
-import type { StudentPayload } from '@/types/student';
+import { errorText } from './departmentApi';
 
-export const studentApi = {
-  getAll: async (params?: Record<string, unknown>) => {
-    const { data } = await api.get('/students', { params });
-    return data.data ?? data;
-  },
+export interface TeacherSubject {
+  assignmentId: string;
+  id: string;
+  name: string;
+  code: string;
+  credits: number;
+  semesterName: string;
+  divisionId: string;
+  divisionName: string;
+}
+export interface SyllabusUnit {
+  unitNumber: number;
+  title: string;
+}
 
-  getByDivision: async (divisionId: string) => {
-    const { data } = await api.get('/students', { params: { divisionId } });
-    return data.data ?? data;
-  },
-
-  getBySubjectAndDivision: async (subjectId: string, divisionId: string) => {
-    const { data } = await api.get('/students', { params: { subjectId, divisionId } });
-    return data.data ?? data;
-  },
-
-  create: async (payload: StudentPayload) => {
-    const { data } = await api.post('/students', payload);
-    return data.data ?? data;
-  },
-
-  update: async (id: string, payload: Partial<StudentPayload>) => {
-    const { data } = await api.put(`/students/${id}`, payload);
-    return data.data ?? data;
-  },
-
-  remove: async (id: string) => {
-    await api.delete(`/students/${id}`);
-  },
+export const subjectApi = {
+  mine: () => api.get<TeacherSubject[]>('/teacher/subjects').then(r => r.data),
+  syllabus: (subjectId: string) =>
+      api.get<SyllabusUnit[]>(`/teacher/subjects/${subjectId}/syllabus`).then(r => r.data),
 };
+
+export const subjectError = (e: unknown) =>
+    axios.isAxiosError(e) && [403, 404].includes(e.response?.status ?? 0)
+        ? 'This backend API is not available yet.'
+        : errorText(e);

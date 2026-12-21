@@ -19,56 +19,56 @@ interface DataTableProps<T> {
 }
 
 export const DataTable = <T extends object>({
-  columns,
-  data,
-  keyField,
-  loading,
-  emptyTitle = 'No records found',
-  emptyDescription = 'No data available.',
-  onRowClick,
-}: DataTableProps<T>) => {
+                                              columns,
+                                              data,
+                                              keyField,
+                                              loading,
+                                              emptyTitle = 'No records found',
+                                              emptyDescription = 'No data available.',
+                                              onRowClick,
+                                            }: DataTableProps<T>) => {
   if (loading) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-8">
-        <div className="space-y-3">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-12 bg-gray-100 rounded animate-pulse" />
-          ))}
+        <div className="bg-white rounded-lg border border-gray-200 p-8">
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="h-12 bg-gray-100 rounded animate-pulse" />
+            ))}
+          </div>
         </div>
-      </div>
     );
   }
 
-  if (!data.length) {
+  if (!data?.length) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200">
-        <EmptyState title={emptyTitle} description={emptyDescription} />
-      </div>
+        <div className="bg-white rounded-lg border border-gray-200">
+          <EmptyState title={emptyTitle} description={emptyDescription} />
+        </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-      <Table>
-        <THead>
-          <TR>
-            {columns.map((c) => (
-              <TH key={c.key}>{c.header}</TH>
-            ))}
-          </TR>
-        </THead>
-        <TBody>
-          {data.map((row, i) => (
-            <TR key={String(row[keyField])} className={onRowClick ? 'cursor-pointer' : ''}>
+      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <Table>
+          <THead>
+            <TR>
               {columns.map((c) => (
-                <TD key={c.key}>
-                  {c.render ? c.render(row, i) : String(row[c.key as keyof T] ?? '—')}
-                </TD>
+                  <TH key={c.key}>{c.header}</TH>
               ))}
             </TR>
-          ))}
-        </TBody>
-      </Table>
-    </div>
+          </THead>
+          <TBody>
+            {data.map((row, i) => (
+                <TR key={String(row[keyField])} className={onRowClick ? 'cursor-pointer' : ''}>
+                  {columns.map((c) => (
+                      <TD key={c.key}>
+                        {c.render ? c.render(row, i) : String(row[c.key as keyof T] ?? '—')}
+                      </TD>
+                  ))}
+                </TR>
+            ))}
+          </TBody>
+        </Table>
+      </div>
   );
 };

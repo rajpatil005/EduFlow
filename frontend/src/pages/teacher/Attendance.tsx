@@ -1,117 +1,95 @@
 import { useEffect, useState } from 'react';
+import api from '@/services/api';
+import { subjectApi, subjectError, type TeacherSubject } from '@/services/subjectApi';
+import type { AttendanceRecord, AttendanceStatus } from '@/services/teacherApi';
+import { teacherApi } from '@/services/teacherApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
-import { Input } from '@/components/ui/Input';
-import { LoadingState } from '@/components/common/LoadingState';
 import { useToast } from '@/components/ui/Toast';
-import { attendanceApi } from '@/services/attendanceApi';
 
-type Status = 'P' | 'A' | 'L';
-
-interface Student {
-  id: string;
-  rollNo: string;
-  fullName: string;
-  status: Status;
-}
+interface Student { id: string; name: string; rollNo: string }
 
 export default function Attendance() {
   const { showToast } = useToast();
-  const [subjectId, setSubjectId] = useState('');
-  const [divisionId, setDivisionId] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [classes, setClasses] = useState<TeacherSubject[]>([]);
+  const [assignmentId, setAssignmentId] = useState('');
+  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<AttendanceRecord[] | null>(null);
+  const [status, setStatus] = useState<Record<string, AttendanceStatus>>({});
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [message, setMessage] = useState('');
+
+  const current = classes.find(c => c.assignmentId === assignmentId);
 
   useEffect(() => {
-    if (!subjectId || !divisionId) return;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await attendanceApi.getStudents(subjectId, divisionId);
-        setStudents(res.map((s: any) => ({ ...s, status: 'P' })));
-      } catch {
-        setStudents([
-          { id: '1', rollNo: '101', fullName: 'Aarav Sharma', status: 'P' },
-          { id: '2', rollNo: '102', fullName: 'Diya Patel', status: 'P' },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [subjectId, divisionId]);
+    subjectApi.mine().then(setClasses).catch(e => setMessage(subjectError(e)));
+  }, []);
 
-  const toggle = (id: string, status: Status) => {
-    setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
-  };
+  useEffect(() => {
+    setStudents([]); setSaved(null); setStatus({});
+    if (!current) return;
+    let stale = false;
+    Promise.all([
+      api.get<Student[]>(`/teacher/students?divisionId=${current.divisionId}`),
+      teacherApi.attendanceBySubject(current.id),
+    ]).then(([s, all]) => {
+      if (stale) return;
+      const rows = all.filter(r => r.date === date && r.teacherAssignmentId === current.assignmentId);
+      setStudents(s.data);
+      setSaved(rows);
+      setStatus(Object.fromEntries(rows.map(r => [r.studentId, r.status])));
+      setMessage(s.data.length ? '' : 'No students in this division.');
+    }).catch(e => { if (!stale) setMessage(subjectError(e)); });
+    return () => { stale = true; };
+  }, [assignmentId, date, version]);
 
-  const handleSave = async () => {
-    setSaving(true);
+  const save = async () => {
+    if (!current || !saved) return;
+    setBusy(true);
     try {
-      await attendanceApi.mark({ subjectId, divisionId, date, records: students.map((s) => ({ studentId: s.id, status: s.status })) });
-      showToast('Attendance saved successfully', 'success');
-    } catch {
-      showToast('Failed to save attendance', 'error');
+      await Promise.all(students.map(s => teacherApi.saveAttendance({
+        id: saved.find(r => r.studentId === s.id)?.id,
+        studentId: s.id,
+        subjectId: current.id,
+        teacherAssignmentId: current.assignmentId,
+        date,
+        status: status[s.id] ?? 'PRESENT',
+      })));
+      showToast('Attendance saved', 'success');
+    } catch (e) {
+      showToast(subjectError(e), 'error');
     } finally {
-      setSaving(false);
+      setBusy(false);
+      setVersion(v => v + 1);
     }
   };
 
   return (
-    <div>
-      <PageHeader title="Attendance" subtitle="Mark attendance for your class" />
-
-      <Card className="mb-5">
-        <CardBody>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Select label="Subject" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-              <option value="">Select subject</option>
-              <option value="s1">DBMS</option>
-              <option value="s2">AI</option>
-            </Select>
-            <Select label="Division" value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
-              <option value="">Select division</option>
-              <option value="d1">A</option>
-              <option value="d2">B</option>
-            </Select>
-            <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-        </CardBody>
-      </Card>
-
-      {loading ? (
-        <LoadingState />
-      ) : students.length > 0 && (
-        <>
-          <Card className="mb-4">
-            <CardBody>
-              <div className="space-y-2">
-                {students.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">{s.fullName}</p>
-                      <p className="text-xs text-slate-500">Roll No: {s.rollNo}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant={s.status === 'P' ? 'success' : 'outline'} onClick={() => toggle(s.id, 'P')}>Present</Button>
-                      <Button size="sm" variant={s.status === 'A' ? 'danger' : 'outline'} onClick={() => toggle(s.id, 'A')}>Absent</Button>
-                      <Button size="sm" variant={s.status === 'L' ? 'secondary' : 'outline'} onClick={() => toggle(s.id, 'L')}>Leave</Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardBody>
-          </Card>
-
-          <div className="flex justify-end">
-            <Button onClick={handleSave} loading={saving}>Save Attendance</Button>
-          </div>
-        </>
-      )}
-    </div>
+      <div>
+        <PageHeader title="Attendance" subtitle="Mark attendance for your classes" />
+        <Card>
+          <CardBody className="space-y-4">
+            <select className="rounded border px-3 py-2 text-slate-900" value={assignmentId} onChange={e => setAssignmentId(e.target.value)}>
+              <option value="">Select subject / division</option>
+              {classes.map(c => <option key={c.assignmentId} value={c.assignmentId}>{c.name} - {c.divisionName}</option>)}
+            </select>
+            <input type="date" className="ml-3 rounded border px-2 py-2 text-slate-900" value={date} onChange={e => setDate(e.target.value)} />
+            {message && <p className="text-sm text-slate-500">{message}</p>}
+            {students.map(s => (
+                <div key={s.id} className="flex items-center justify-between border-b pb-2">
+                  <span>{s.rollNo} {s.name}</span>
+                  <select className="rounded border px-2 py-1 text-slate-900" value={status[s.id] ?? 'PRESENT'}
+                          onChange={e => setStatus({ ...status, [s.id]: e.target.value as AttendanceStatus })}>
+                    {['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].map(v => <option key={v}>{v}</option>)}
+                  </select>
+                </div>
+            ))}
+            {students.length > 0 && <Button disabled={busy || !saved} onClick={save}>Save Attendance</Button>}
+          </CardBody>
+        </Card>
+      </div>
   );
 }

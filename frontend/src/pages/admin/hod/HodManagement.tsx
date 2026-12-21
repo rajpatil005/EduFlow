@@ -1,143 +1,90 @@
-import {useEffect, useState} from 'react';
-import {PageHeader} from '@/components/layout/PageHeader';
-import {Card, CardBody} from '@/components/ui/Card';
-import {Button} from '@/components/ui/Button';
-import {Select} from '@/components/ui/Select';
-import {Modal} from '@/components/ui/Modal';
-import {DataTable, Column} from '@/components/tables/DataTable';
-import {useToast} from '@/components/ui/Toast';
-import {adminApi} from '@/services/adminApi';
+import { useEffect, useState } from 'react';
+import api from '@/services/api';
+import { errorText } from '@/services/departmentApi';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Card, CardBody } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
 
-interface Department {
-  id: string;
-  name: string;
-  code: string;
-  hodId?: string;
-}
-
-interface User {
-  id: string;
-  name: string;
-  role: string;
+interface Staff { teacherId: string; name: string; employeeId: string; isActive: boolean }
+interface Overview {
   departmentId: string;
+  departmentName: string;
+  departmentCode: string;
+  hod: Staff | null;
+  teachers: Staff[];
 }
 
 export default function HodManagement() {
   const { showToast } = useToast();
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-  const [selectedHodId, setSelectedHodId] = useState('');
+  const [rows, setRows] = useState<Overview[]>([]);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
 
-  useEffect(() => {
-    setDepartments(adminApi.getDepartments());
-    setUsers(adminApi.getUsers());
-  }, []);
+  const fail = (e: unknown) =>
+      showToast(errorText(e).replace('(409)', '(already HOD / conflict)').replace('(400)', '(inactive teacher / invalid)'), 'error');
 
-  const openAssignModal = (dept: Department) => {
-    setSelectedDept(dept);
-    setSelectedHodId(dept.hodId || '');
-    setModalOpen(true);
-  };
-
-  const handleAssign = () => {
-    if (!selectedDept) return;
-    if (!selectedHodId) {
-      return showToast('Please select an HOD', 'error');
+  const load = async () => {
+    try {
+      const { data } = await api.get<{ id: string }[]>('/departments');
+      const views = await Promise.all(data.map(d => api.get<Overview>(`/departments/${d.id}/overview`)));
+      setRows(views.map(v => v.data));
+    } catch (e) {
+      fail(e);
     }
-
-    const updatedDepts = departments.map(d => 
-      d.id === selectedDept.id ? { ...d, hodId: selectedHodId } : d
-    );
-    
-    setDepartments(updatedDepts);
-    adminApi.saveDepartments(updatedDepts);
-    
-    setModalOpen(false);
-    showToast('HOD assigned successfully', 'success');
   };
+  useEffect(() => { load(); }, []);
 
-  const availableHods = users.filter(u => u.role === 'HOD');
-
-  const columns: Column<Department>[] = [
-    { key: 'code', header: 'Dept Code' },
-    { key: 'name', header: 'Department Name' },
-    { 
-      key: 'hodId', 
-      header: 'Current HOD',
-      render: (r) => {
-        if (!r.hodId) return <span className="text-slate-400 italic">Not Assigned</span>;
-        const hod = users.find(u => u.id === r.hodId);
-        return hod ? <span className="font-semibold text-indigo-700">{hod.name}</span> : 'Unknown';
-      }
-    },
-    { 
-      key: 'actions', 
-      header: 'Actions', 
-      render: (r) => (
-        <Button size="sm" variant="outline" onClick={() => openAssignModal(r)}>
-          {r.hodId ? 'Change HOD' : 'Assign HOD'}
-        </Button>
-      )
+  const assign = async (departmentId: string) => {
+    const teacherId = pick[departmentId];
+    if (!teacherId) return showToast('Select a teacher', 'error');
+    setBusy(departmentId);
+    try {
+      await api.post(`/admin/departments/${departmentId}/hod`, { teacherId });
+      showToast('HOD assigned. The teacher must log in again.', 'success');
+      setPick({ ...pick, [departmentId]: '' });
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy('');
     }
-  ];
+  };
 
   return (
-    <div>
-      <PageHeader 
-        title="HOD Management" 
-        subtitle="Assign or change Head of Department for each department" 
-      />
-
-      <Card className="mb-5">
-        <CardBody>
-          <div className="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm mb-4">
-            <strong>Note:</strong> You can only assign users who have the <strong>HOD</strong> role. 
-            If a teacher is not in the list, go to User Management and change their role to HOD first.
-          </div>
-
-          <DataTable 
-            columns={columns} 
-            data={departments} 
-            keyField="id" 
-            emptyTitle="No departments found" 
-            emptyDescription="Please add departments first in Academic Structure."
-          />
-        </CardBody>
-      </Card>
-
-      <Modal 
-        open={modalOpen} 
-        onClose={() => setModalOpen(false)} 
-        title={`Assign HOD to ${selectedDept?.name}`}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleAssign}>Save Assignment</Button>
-          </>
-        }
-      >
+      <div>
+        <PageHeader title="HOD Management" subtitle="Assign a teacher as Head of Department" />
+        {rows.length === 0 && <p className="text-sm text-slate-500">No departments.</p>}
         <div className="space-y-4">
-          {availableHods.length === 0 ? (
-            <div className="text-red-600 text-sm">
-              No HOD users found. Please create a user with role "HOD" first.
-            </div>
-          ) : (
-            <Select 
-              label="Select HOD" 
-              value={selectedHodId} 
-              onChange={e => setSelectedHodId(e.target.value)}
-            >
-              <option value="">Select HOD</option>
-              {availableHods.map(h => (
-                <option key={h.id} value={h.id}>{h.name}</option>
-              ))}
-            </Select>
-          )}
+          {rows.map(d => {
+            const candidates = d.teachers.filter(t => t.isActive && t.teacherId !== d.hod?.teacherId);
+            return (
+                <Card key={d.departmentId}>
+                  <CardBody className="space-y-3">
+                    <div>
+                      <p className="font-semibold">{d.departmentName} ({d.departmentCode})</p>
+                      <p className="text-sm text-slate-500">
+                        Current HOD: {d.hod ? <b className="text-indigo-700">{d.hod.name}</b> : 'Not assigned'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      <select
+                          className="rounded border px-3 py-2 text-slate-900"
+                          value={pick[d.departmentId] ?? ''}
+                          onChange={e => setPick({ ...pick, [d.departmentId]: e.target.value })}
+                      >
+                        <option value="">{candidates.length ? 'Select teacher' : 'No teachers in this department'}</option>
+                        {candidates.map(t => <option key={t.teacherId} value={t.teacherId}>{t.name} ({t.employeeId})</option>)}
+                      </select>
+                      <Button disabled={busy === d.departmentId} onClick={() => assign(d.departmentId)}>
+                        {d.hod ? 'Change HOD' : 'Assign HOD'}
+                      </Button>
+                    </div>
+                  </CardBody>
+                </Card>
+            );
+          })}
         </div>
-      </Modal>
-    </div>
+      </div>
   );
 }
