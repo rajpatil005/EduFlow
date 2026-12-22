@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, FileSpreadsheet, Search } from 'lucide-react';
+import { FileSpreadsheet, Search } from 'lucide-react';
 import api from '@/services/api';
 import type { Assessment } from '@/services/teacherDashboardApi';
 import { errorText } from '@/services/departmentApi';
@@ -10,6 +10,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
+import ProformaSheet from '@/components/teacher/ProformaSheet';
 
 type Item = Assessment & { maxMarks: number };
 
@@ -38,11 +39,6 @@ function parseMark(raw: string, maxMarks: number): { valid: boolean; value: numb
   return { valid: true, value: num };
 }
 
-function csvCell(value: string | number): string {
-  const str = String(value);
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-}
-
 export default function MarksEntry() {
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
@@ -55,6 +51,7 @@ export default function MarksEntry() {
   const [search, setSearch] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [viewMode, setViewMode] = useState<'SINGLE' | 'UT' | 'CIE'>('SINGLE');
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -174,29 +171,6 @@ export default function MarksEntry() {
     showToast(`Pasted ${Math.min(lines.length, visibleRows.length - startIndex)} rows`, 'success');
   };
 
-  const exportCsv = () => {
-    if (!current || !rows.length) return;
-    const header = ['Roll No', 'Enrollment No', 'Student Name', 'Marks', 'Max Marks', 'Percentage', 'Status'];
-    const lines = rows.map(r => {
-      const raw = marks[r.studentId] ?? '';
-      const parsed = parseMark(raw, maxMarks);
-      const pct = parsed.valid && parsed.value !== null && maxMarks > 0
-        ? `${((parsed.value / maxMarks) * 100).toFixed(1)}%`
-        : '';
-      const status = !parsed.valid ? 'Invalid' : parsed.value !== null ? 'Entered' : 'Pending';
-      return [r.rollNo ?? '', r.enrollmentNo, r.name, raw, maxMarks, pct, status].map(csvCell).join(',');
-    });
-
-    const csv = [header.map(csvCell).join(','), ...lines].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${current.name.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}_marks.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   const save = async (submit: boolean) => {
     if (!current) return;
     if (stats.invalidCount > 0) {
@@ -235,9 +209,48 @@ export default function MarksEntry() {
     <div className="space-y-4">
       <PageHeader
         title="Marks Entry"
-        subtitle="Spreadsheet view — enter marks, navigate with Enter/↑/↓, or paste directly from Excel"
+        subtitle="Spreadsheet view — enter per-assessment marks or switch to University Proforma-C / Proforma-E"
       />
 
+      <div className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
+        <button
+          type="button"
+          onClick={() => setViewMode('SINGLE')}
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
+            viewMode === 'SINGLE'
+              ? 'bg-white text-blue-600 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Assessment Sheet
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('UT')}
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
+            viewMode === 'UT'
+              ? 'bg-white text-blue-600 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          PROFORMA-C (Unit Test)
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('CIE')}
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
+            viewMode === 'CIE'
+              ? 'bg-white text-blue-600 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          PROFORMA-E (CIE + Final)
+        </button>
+      </div>
+
+      {viewMode !== 'SINGLE' ? (
+        <ProformaSheet mode={viewMode} />
+      ) : (
       <Card>
         <CardBody className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -302,10 +315,6 @@ export default function MarksEntry() {
                       className="h-8 w-48 rounded border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
-                  <Button variant="outline" size="sm" onClick={exportCsv}>
-                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                    Export CSV
-                  </Button>
                 </div>
               </div>
 
@@ -437,6 +446,7 @@ export default function MarksEntry() {
           )}
         </CardBody>
       </Card>
+      )}
     </div>
   );
 }
