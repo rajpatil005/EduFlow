@@ -16,11 +16,9 @@ const teacherLinks: SidebarLink[] = [
   // Classroom Management
   { label: 'Attendance', path: '/teacher/attendance' },
 
-  // Assessment
-  { label: 'Assessments', path: '/teacher/assessments' },
-
-  // Components & marks
+  // Assessment   // Components & marks
   { label: 'Components', path: '/teacher/components' },
+  { label: 'Assessments', path: '/teacher/assessments' },
   { label: 'Marks Entry', path: '/teacher/marks-entry' },
 
   // Reports

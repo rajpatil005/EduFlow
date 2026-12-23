@@ -1,452 +1,351 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ClipboardEvent, KeyboardEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import api from '@/services/api';
-import type { Assessment } from '@/services/teacherDashboardApi';
+import { subjectApi, subjectError, type TeacherSubject } from '@/services/subjectApi';
 import { errorText } from '@/services/departmentApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
+import { LoadingState } from '@/components/common/LoadingState';
 import { useToast } from '@/components/ui/Toast';
-import ProformaSheet from '@/components/teacher/ProformaSheet';
+import { calculateMarks } from '@/utils/calculateCIE';
+import type { StudentMarksEntry, MarkingScheme } from '@/types/assessment';
 
-type Item = Assessment & { maxMarks: number };
+type Field = 'ut1' | 'ut1Improvement' | 'ut2' | 'ut2Improvement' | 'cieParameters' | 'finalEvaluation';
 
-interface Row {
-  studentId: string;
-  name: string;
-  enrollmentNo: string;
-  rollNo: string | null;
-  marksObtained: number | null;
-}
+// प्रत्येक column = backend मधला एक assessment component (code ने जुळतात)
+const COLUMNS: { field: Field; code: string; name: string; max: number; weightage: number; improvement?: boolean }[] = [
+  { field: 'ut1', code: 'UT1', name: 'Unit Test 1', max: 20, weightage: 10 },
+  { field: 'ut1Improvement', code: 'UT1_IMP', name: 'UT1 Improvement', max: 20, weightage: 0, improvement: true },
+  { field: 'ut2', code: 'UT2', name: 'Unit Test 2', max: 20, weightage: 10 },
+  { field: 'ut2Improvement', code: 'UT2_IMP', name: 'UT2 Improvement', max: 20, weightage: 0, improvement: true },
+  { field: 'cieParameters', code: 'CIE', name: 'CIE', max: 30, weightage: 40 },
+  { field: 'finalEvaluation', code: 'FINAL', name: 'Final Evaluation', max: 50, weightage: 40 },
+];
 
-const STATUS_BADGE: Record<string, string> = {
-  DRAFT: 'bg-slate-100 text-slate-700 border-slate-300',
-  RETURNED: 'bg-amber-50 text-amber-800 border-amber-300',
-  SUBMITTED: 'bg-blue-50 text-blue-700 border-blue-300',
-  APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+interface Component { id: string; code: string; name: string; maxMarks: number; weightage: number }
+interface Assess { id: string; assessmentComponentId: string; teacherAssignmentId: string; status: string; reviewRemark: string | null }
+interface ApiStudent { id: string; name: string; rollNo: string; enrollmentNo: string }
+interface MarkRow { studentId: string; marksObtained: number | null }
+
+class Invalid extends Error {}
+const key = (field: Field, studentId: string) => `${field}:${studentId}`;
+const editable = (a?: Assess) => !a || a.status === 'DRAFT' || a.status === 'RETURNED';
+
+const buildScheme = (comps: Component[]): MarkingScheme => {
+  const get = (code: string) => comps.find(c => c.code.toUpperCase() === code);
+  const ut = get('UT1'), cie = get('CIE'), fin = get('FINAL');
+  return {
+    utMaxMarks: ut?.maxMarks || 20,
+    utWeightagePercent: ut?.weightage || 60,
+    cieMaxMarks: cie?.maxMarks || 30,
+    cieWeightagePercent: cie?.weightage || 40,
+    finalMaxMarks: fin?.maxMarks || 50,
+    isCieEnabled: !!cie,
+  };
 };
-
-function parseMark(raw: string, maxMarks: number): { valid: boolean; value: number | null } {
-  const trimmed = raw.trim();
-  if (trimmed === '') return { valid: true, value: null };
-  const num = Number(trimmed);
-  if (Number.isNaN(num) || num < 0 || num > maxMarks) {
-    return { valid: false, value: null };
-  }
-  return { valid: true, value: num };
-}
 
 export default function MarksEntry() {
   const { showToast } = useToast();
-  const [params, setParams] = useSearchParams();
-  const id = params.get('id') ?? '';
+  const [classes, setClasses] = useState<TeacherSubject[]>([]);
+  const [assignmentId, setAssignmentId] = useState('');
+  const [activeTab, setActiveTab] = useState<'UT' | 'CIE'>('UT');
+  const [components, setComponents] = useState<Component[]>([]);
+  const [assessments, setAssessments] = useState<Assess[]>([]);
+  const [students, setStudents] = useState<StudentMarksEntry[]>([]);
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [version, setVersion] = useState(0);
+  const inputRefs = useRef<(HTMLInputElement | null)[][]>([]);
 
-  const [items, setItems] = useState<Item[]>([]);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [marks, setMarks] = useState<Record<string, string>>({});
-  const [savedMarks, setSavedMarks] = useState<Record<string, string>>({});
-  const [search, setSearch] = useState('');
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [viewMode, setViewMode] = useState<'SINGLE' | 'UT' | 'CIE'>('SINGLE');
-
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  const fail = (e: unknown) => showToast(errorText(e), 'error');
-  const current = items.find(a => a.id === id);
-  const maxMarks = current?.maxMarks ?? 0;
-  const locked = !current || !['DRAFT', 'RETURNED'].includes(current.status);
-
-  const loadItems = () => api.get<Item[]>('/teacher/assessments').then(r => setItems(r.data)).catch(fail);
+  const current = classes.find(c => c.assignmentId === assignmentId);
+  const scheme = buildScheme(components);
+  const compOf = (code: string) => components.find(c => c.code.toUpperCase() === code);
+  const assessOf = (code: string) => {
+    const comp = compOf(code);
+    return comp ? assessments.find(a => a.assessmentComponentId === comp.id) : undefined;
+  };
+  const maxOf = (f: Field) => compOf(COLUMNS.find(c => c.field === f)!.code)?.maxMarks ?? 100;
+  const lockedOf = (f: Field) => !editable(assessOf(COLUMNS.find(c => c.field === f)!.code));
+  const missing = COLUMNS.filter(c => !compOf(c.code));
 
   useEffect(() => {
-    loadItems();
+    subjectApi.mine().then(setClasses).catch(e => setMessage(subjectError(e)));
   }, []);
 
   useEffect(() => {
-    setRows([]);
-    setMarks({});
-    setSavedMarks({});
-    setSearch('');
-    setActiveId(null);
-    if (!id) return;
-
+    setStudents([]); setComponents([]); setAssessments([]); setTouched(new Set());
+    if (!current) return;
     let stale = false;
-    api.get<Row[]>(`/teacher/assessments/${id}/students`).then(r => {
-      if (stale) return;
-      const initial = Object.fromEntries(
-        r.data.map(s => [s.studentId, s.marksObtained?.toString() ?? ''])
-      );
-      setRows(r.data);
-      setMarks(initial);
-      setSavedMarks(initial);
-    }).catch(fail);
+    (async () => {
+      setLoading(true);
+      setMessage('');
+      try {
+        const [st, comps, all] = await Promise.all([
+          api.get<ApiStudent[]>(`/teacher/students?divisionId=${current.divisionId}`),
+          api.get<Component[]>(`/teacher/assessment-components?subjectId=${current.id}`),
+          api.get<Assess[]>('/teacher/assessments'),
+        ]);
+        const mine = all.data.filter(a => a.teacherAssignmentId === current.assignmentId);
+        const lists = await Promise.all(
+            mine.map(a => api.get<MarkRow[]>(`/teacher/assessments/${a.id}/students`).then(r => [a, r.data] as const)));
 
-    return () => {
-      stale = true;
-    };
-  }, [id]);
-
-  const visibleRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(r =>
-      (r.rollNo ?? '').toLowerCase().includes(q) ||
-      r.enrollmentNo.toLowerCase().includes(q) ||
-      r.name.toLowerCase().includes(q)
-    );
-  }, [rows, search]);
-
-  const stats = useMemo(() => {
-    let filledCount = 0;
-    let invalidCount = 0;
-    const validValues: number[] = [];
-
-    for (const r of rows) {
-      const parsed = parseMark(marks[r.studentId] ?? '', maxMarks);
-      if (!parsed.valid) {
-        invalidCount++;
-      } else if (parsed.value !== null) {
-        filledCount++;
-        validValues.push(parsed.value);
+        const rows: StudentMarksEntry[] = st.data.map(s => ({
+          studentId: s.id, rollNo: s.rollNo, studentName: s.name, examSeatNo: s.enrollmentNo ?? '',
+          ut1: 0, ut1Improvement: 0, finalUt1: 0, ut2: 0, ut2Improvement: 0, finalUt2: 0,
+          maxUt: 0, convertedTo30: 0, cieParameters: 0, totalCie: 0, finalEvaluation: 0, totalFinal: 0,
+        }));
+        const loaded = new Set<string>();
+        for (const [a, list] of lists) {
+          const code = comps.data.find(c => c.id === a.assessmentComponentId)?.code.toUpperCase();
+          const col = COLUMNS.find(c => c.code === code);
+          if (!col) continue;
+          for (const m of list) {
+            const row = rows.find(r => r.studentId === m.studentId);
+            if (row && m.marksObtained !== null) { row[col.field] = Number(m.marksObtained); loaded.add(key(col.field, m.studentId)); }
+          }
+        }
+        if (stale) return;
+        const sch = buildScheme(comps.data);
+        setComponents(comps.data);
+        setAssessments(mine);
+        setTouched(loaded);
+        setStudents(rows.map(r => calculateMarks(r, sch)));
+        if (!rows.length) setMessage('No students in this division.');
+      } catch (e) {
+        if (!stale) setMessage(subjectError(e));
+      } finally {
+        if (!stale) setLoading(false);
       }
-    }
+    })();
+    return () => { stale = true; };
+  }, [assignmentId, version]);
 
-    const avg = validValues.length
-      ? (validValues.reduce((a, b) => a + b, 0) / validValues.length).toFixed(1)
-      : '—';
-    const highest = validValues.length ? Math.max(...validValues) : '—';
-    const lowest = validValues.length ? Math.min(...validValues) : '—';
-
-    return { total: rows.length, filledCount, invalidCount, avg, highest, lowest };
-  }, [rows, marks, maxMarks]);
-
-  const hasUnsavedChanges = useMemo(
-    () => rows.some(r => (marks[r.studentId] ?? '') !== (savedMarks[r.studentId] ?? '')),
-    [rows, marks, savedMarks]
-  );
-
-  const focusCellAt = (index: number) => {
-    const target = visibleRows[index];
-    if (!target) return;
-    const el = inputRefs.current[target.studentId];
-    if (el) {
-      el.focus();
-      el.select();
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>, rowIndex: number) => {
-    if (e.key === 'Enter' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      focusCellAt(rowIndex + 1);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      focusCellAt(rowIndex - 1);
-    }
-  };
-
-  const handlePaste = (e: ClipboardEvent<HTMLInputElement>, startIndex: number) => {
-    if (locked) return;
-    const text = e.clipboardData.getData('text');
-    if (!/[\r\n]/.test(text)) return;
-
-    e.preventDefault();
-    const lines = text.split(/\r?\n/).map(line => line.split('\t')[0].trim());
-    if (lines.length > 1 && lines[lines.length - 1] === '') {
-      lines.pop();
-    }
-
-    setMarks(prev => {
-      const next = { ...prev };
-      lines.forEach((val, offset) => {
-        const target = visibleRows[startIndex + offset];
-        if (target) next[target.studentId] = val;
-      });
+  const setField = (rowIndex: number, field: Field, value: string) => {
+    const s = students[rowIndex];
+    setTouched(prev => {
+      const next = new Set(prev);
+      // रिकामं केलं तर "भरलेलं नाही" मानतो
+      if (value === '') next.delete(key(field, s.studentId)); else next.add(key(field, s.studentId));
       return next;
     });
-    showToast(`Pasted ${Math.min(lines.length, visibleRows.length - startIndex)} rows`, 'success');
+    setStudents(prev => prev.map((row, i) =>
+        i === rowIndex ? calculateMarks({ ...row, [field]: value === '' ? 0 : Number(value) }, scheme) : row));
   };
 
-  const save = async (submit: boolean) => {
-    if (!current) return;
-    if (stats.invalidCount > 0) {
-      return showToast(`Fix ${stats.invalidCount} invalid mark(s) (0 – ${maxMarks}) first`, 'error');
-    }
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number, maxCols: number) => {
+    let r = row, c = col;
+    if (e.key === 'ArrowDown' || e.key === 'Enter') r++;
+    else if (e.key === 'ArrowUp') r--;
+    else if (e.key === 'ArrowRight') c++;
+    else if (e.key === 'ArrowLeft') c--;
+    else return;
+    e.preventDefault();
+    if (r >= 0 && r < students.length && c >= 0 && c < maxCols) inputRefs.current[r]?.[c]?.focus();
+  };
 
-    const filled = rows
-      .filter(s => (marks[s.studentId] ?? '').trim() !== '')
-      .map(s => ({ studentId: s.studentId, marksObtained: Number(marks[s.studentId].trim()) }));
-
-    if (!filled.length) return showToast('Enter marks first', 'error');
-    if (submit && filled.length < rows.length) {
-      return showToast('Enter marks for all students before submitting', 'error');
-    }
-    if (submit && !window.confirm('Submit marks? They cannot be edited after submission.')) {
-      return;
-    }
-
-    setBusy(true);
+  const setupComponents = async () => {
+    setSaving(true);
     try {
-      await api.put(`/teacher/assessments/${id}/marks`, { marks: filled });
-      setSavedMarks({ ...marks });
-      if (submit) {
-        await api.post(`/teacher/assessments/${id}/submit`);
-        await loadItems();
+      for (const c of missing) {
+        await api.post('/teacher/assessment-components', {
+          subjectId: current!.id, code: c.code, name: c.name, maxMarks: c.max,
+          weightage: c.weightage, displayOrder: COLUMNS.indexOf(c) + 1,
+        });
       }
-      showToast(submit ? 'Submitted for HOD approval' : 'Draft marks saved', 'success');
+      showToast('Standard components created', 'success');
+      setVersion(v => v + 1);
     } catch (e) {
-      fail(e);
+      showToast(errorText(e), 'error');
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
+
+  const persist = async (submit: boolean) => {
+    if (!current) return;
+    setSaving(true);
+    try {
+      let done = 0;
+      for (const col of COLUMNS) {
+        const comp = compOf(col.code);
+        if (!comp) continue;
+        let a = assessOf(col.code);
+        if (!editable(a)) continue;
+        const anyTouched = students.some(s => touched.has(key(col.field, s.studentId)));
+        if (!a && col.improvement && !anyTouched) continue;
+
+        const entries = students.flatMap(s => {
+          const v = s[col.field] as number;
+          if (touched.has(key(col.field, s.studentId))) {
+            if (v < 0 || v > comp.maxMarks) throw new Invalid(`${comp.name}: marks must be between 0 and ${comp.maxMarks}`);
+            return [{ studentId: s.studentId, marksObtained: v }];
+          }
+          if (submit && col.improvement) return [{ studentId: s.studentId, marksObtained: 0 }]; // improvement नसेल तर 0
+          if (submit) throw new Invalid(`Enter ${comp.name} marks for every student before submitting`);
+          return [];
+        });
+        if (!entries.length) continue;
+
+        if (!a) {
+          a = (await api.post<Assess>('/teacher/assessments', {
+            teacherAssignmentId: current.assignmentId, assessmentComponentId: comp.id,
+            name: comp.name, maxMarks: comp.maxMarks, assessmentDate: new Date().toLocaleDateString('en-CA'),
+          })).data;
+        }
+        await api.put(`/teacher/assessments/${a.id}/marks`, { marks: entries });
+        if (submit) await api.post(`/teacher/assessments/${a.id}/submit`);
+        done++;
+      }
+      showToast(done ? (submit ? 'Submitted to HOD' : 'Marks saved as draft') : 'Nothing to save', done ? 'success' : 'error');
+      setVersion(v => v + 1);
+    } catch (e) {
+      showToast(e instanceof Invalid ? e.message : errorText(e), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const excelInputClass = 'w-full h-full min-h-[32px] px-2 py-1 text-center bg-transparent outline-none border-2 border-transparent focus:border-indigo-600 focus:bg-indigo-50/30 transition-colors m-0 disabled:bg-slate-100 disabled:text-slate-500';
+  const th = 'border border-slate-300 px-2 py-2 text-xs font-bold text-slate-700';
+  const calc = 'border border-slate-300 px-2 py-0 text-center font-semibold bg-slate-100 text-slate-700';
+
+  const cell = (r: number, c: number, maxCols: number, field: Field) => {
+    const s = students[r];
+    const v = s[field] as number;
+    if (!inputRefs.current[r]) inputRefs.current[r] = [];
+    return (
+        <td className="border border-slate-300 p-0">
+          <input
+              ref={el => { inputRefs.current[r][c] = el; }}
+              type="number" min={0} max={maxOf(field)} disabled={lockedOf(field) || !compOf(COLUMNS.find(x => x.field === field)!.code)}
+              value={v === 0 && !touched.has(key(field, s.studentId)) ? '' : v}
+              onChange={e => setField(r, field, e.target.value)}
+              onKeyDown={e => handleKeyDown(e, r, c, maxCols)}
+              className={excelInputClass}
+          />
+        </td>
+    );
+  };
+
+  const statusLine = COLUMNS.filter(c => assessOf(c.code)).map(c => `${c.code}: ${assessOf(c.code)!.status}`).join('  ·  ');
+  const remarks = assessments.filter(a => a.status === 'RETURNED' && a.reviewRemark).map(a => a.reviewRemark);
+  const allLocked = COLUMNS.every(c => !compOf(c.code) || lockedOf(c.field));
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Marks Entry"
-        subtitle="Spreadsheet view — enter per-assessment marks or switch to University Proforma-C / Proforma-E"
-      />
-
-      <div className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setViewMode('SINGLE')}
-          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
-            viewMode === 'SINGLE'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          Assessment Sheet
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode('UT')}
-          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
-            viewMode === 'UT'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          PROFORMA-C (Unit Test)
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode('CIE')}
-          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
-            viewMode === 'CIE'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          PROFORMA-E (CIE + Final)
-        </button>
-      </div>
-
-      {viewMode !== 'SINGLE' ? (
-        <ProformaSheet mode={viewMode} />
-      ) : (
-      <Card>
-        <CardBody className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-[260px] flex-1">
-              <Select
-                label="Assessment"
-                value={id}
-                onChange={e => setParams(e.target.value ? { id: e.target.value } : {})}
-              >
-                <option value="">Select assessment</option>
-                {items.map(a => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.status})
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            {current && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded border px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[current.status] ?? 'bg-slate-100 text-slate-700 border-slate-300'}`}>
-                  {current.status}
-                </span>
-                <span className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-                  Max Marks: <strong className="tabular-nums">{maxMarks}</strong>
-                </span>
-                {hasUnsavedChanges && (
-                  <span className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-                    Unsaved changes
-                  </span>
-                )}
-              </div>
+      <div>
+        <PageHeader title="Marks Entry" />
+        <Card className="mb-5">
+          <CardBody className="space-y-2">
+            <Select label="Subject / Division" value={assignmentId} onChange={e => setAssignmentId(e.target.value)}>
+              <option value="">Select</option>
+              {classes.map(c => <option key={c.assignmentId} value={c.assignmentId}>{c.name} ({c.code}) - {c.semesterName} - Div {c.divisionName}</option>)}
+            </Select>
+            {message && <p className="text-sm text-amber-600">{message}</p>}
+            {statusLine && <p className="text-xs text-slate-500">{statusLine}</p>}
+            {remarks.map((r, i) => <p key={i} className="text-sm text-red-600">HOD remark: {r}</p>)}
+            {current && !loading && missing.length > 0 && (
+                <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                  Missing components: {missing.map(m => m.code).join(', ')}.{' '}
+                  <Button size="sm" variant="outline" disabled={saving} onClick={setupComponents}>Create standard components</Button>
+                </div>
             )}
-          </div>
+          </CardBody>
+        </Card>
 
-          {current?.reviewRemark && (
-            <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              <strong>HOD Remark:</strong> {current.reviewRemark}
-            </div>
-          )}
-
-          {rows.length > 0 && (
+        {loading ? <LoadingState /> : students.length > 0 && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-t border border-b-0 border-slate-300 bg-slate-100 px-3 py-2">
-                <div className="flex items-center gap-2 text-xs text-slate-600">
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-                  <span>
-                    {locked
-                      ? 'Read-only sheet (already submitted/approved)'
-                      : 'Tip: Press Enter or ↑/↓ to move cells, or paste a column from Excel (Ctrl+V)'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Filter roll no or name..."
-                      value={search}
-                      onChange={e => setSearch(e.target.value)}
-                      className="h-8 w-48 rounded border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
+              <div className="flex border-b border-slate-200 mb-4 overflow-x-auto whitespace-nowrap bg-slate-100 p-1 rounded-t-lg">
+                {(['UT', 'CIE'] as const).map(t => (
+                    <button key={t} onClick={() => setActiveTab(t)}
+                            className={`px-4 sm:px-6 py-2 font-semibold text-sm transition-colors rounded-md ${activeTab === t ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700'}`}>
+                      {t === 'UT' ? 'PROFORMA-C (Unit Test)' : 'PROFORMA-E (CIE + Final)'}
+                    </button>
+                ))}
               </div>
 
-              <div className="-mt-4 max-h-[520px] overflow-auto border border-slate-300 bg-white">
-                <table className="w-full border-collapse text-sm">
-                  <thead className="sticky top-0 z-10 bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    <tr>
-                      <th className="w-12 border-b border-r border-slate-300 px-2 py-2 text-center">#</th>
-                      <th className="w-24 border-b border-r border-slate-300 px-3 py-2 text-right">Roll No</th>
-                      <th className="w-36 border-b border-r border-slate-300 px-3 py-2 text-left">Enrollment No</th>
-                      <th className="border-b border-r border-slate-300 px-3 py-2 text-left">Student Name</th>
-                      <th className="w-36 border-b border-r border-slate-300 px-3 py-2 text-right">
-                        Marks / {maxMarks}
-                      </th>
-                      <th className="w-24 border-b border-r border-slate-300 px-3 py-2 text-right">%</th>
-                      <th className="w-28 border-b border-slate-300 px-3 py-2 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleRows.map((s, idx) => {
-                      const raw = marks[s.studentId] ?? '';
-                      const parsed = parseMark(raw, maxMarks);
-                      const isActive = activeId === s.studentId;
-                      const pct = parsed.valid && parsed.value !== null && maxMarks > 0
-                        ? `${((parsed.value / maxMarks) * 100).toFixed(1)}%`
-                        : '—';
-
-                      return (
-                        <tr
-                          key={s.studentId}
-                          className={
-                            isActive
-                              ? 'bg-blue-50/70'
-                              : idx % 2 === 1
-                                ? 'bg-slate-50/50 hover:bg-slate-100/60'
-                                : 'bg-white hover:bg-slate-100/60'
-                          }
-                        >
-                          <td className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-center text-xs tabular-nums text-slate-500">
-                            {idx + 1}
-                          </td>
-                          <td className="border-b border-r border-slate-200 px-3 py-1.5 text-right font-mono text-xs tabular-nums text-slate-700">
-                            {s.rollNo ?? '—'}
-                          </td>
-                          <td className="border-b border-r border-slate-200 px-3 py-1.5 font-mono text-xs text-slate-600">
-                            {s.enrollmentNo}
-                          </td>
-                          <td className="border-b border-r border-slate-200 px-3 py-1.5 font-medium text-slate-900">
-                            {s.name}
-                          </td>
-                          <td className="border-b border-r border-slate-200 p-0">
-                            <input
-                              ref={el => { inputRefs.current[s.studentId] = el; }}
-                              type="number"
-                              min={0}
-                              max={maxMarks}
-                              step="0.5"
-                              disabled={locked}
-                              placeholder="—"
-                              value={raw}
-                              onFocus={() => setActiveId(s.studentId)}
-                              onBlur={() => setActiveId(prev => (prev === s.studentId ? null : prev))}
-                              onKeyDown={e => handleKeyDown(e, idx)}
-                              onPaste={e => handlePaste(e, idx)}
-                              onChange={e => setMarks(prev => ({ ...prev, [s.studentId]: e.target.value }))}
-                              className={`h-9 w-full px-3 text-right font-mono text-sm tabular-nums focus:outline-none ${
-                                !parsed.valid
-                                  ? 'bg-red-50 text-red-700 ring-2 ring-inset ring-red-500'
-                                  : isActive
-                                    ? 'bg-white text-slate-900 ring-2 ring-inset ring-blue-600'
-                                    : locked
-                                      ? 'bg-slate-50 text-slate-500'
-                                      : 'bg-transparent text-slate-900'
-                              }`}
-                            />
-                          </td>
-                          <td className="border-b border-r border-slate-200 px-3 py-1.5 text-right font-mono text-xs tabular-nums text-slate-600">
-                            {pct}
-                          </td>
-                          <td className="border-b border-slate-200 px-2 py-1.5 text-center text-xs">
-                            {!parsed.valid ? (
-                              <span className="font-semibold text-red-600">Invalid</span>
-                            ) : parsed.value !== null ? (
-                              <span className="font-medium text-emerald-700">Entered</span>
-                            ) : (
-                              <span className="text-slate-400">Pending</span>
-                            )}
-                          </td>
+              <Card className="overflow-hidden mb-4 shadow-sm border border-slate-300">
+                <div className="overflow-x-auto w-full">
+                  {activeTab === 'UT' ? (
+                      <table className="w-full text-sm min-w-[800px] border-collapse bg-white">
+                        <thead className="bg-slate-100">
+                        <tr>
+                          <th className={`${th} text-left`}>Roll No</th>
+                          <th className={th}>UT-1 Marks<br /><span className="text-[10px] font-normal">(Max: {maxOf('ut1')})</span></th>
+                          <th className={th}>UT-1 Improve</th>
+                          <th className={`${th} bg-slate-200`}>Final UT-1</th>
+                          <th className={th}>UT-2 Marks<br /><span className="text-[10px] font-normal">(Max: {maxOf('ut2')})</span></th>
+                          <th className={th}>UT-2 Improve</th>
+                          <th className={`${th} bg-slate-200`}>Final UT-2</th>
+                          <th className={`${th} bg-slate-200`}>Max of Two</th>
+                          <th className={`${th} text-indigo-800 bg-indigo-100`}>Marks to {scheme.utMaxMarks}</th>
                         </tr>
-                      );
-                    })}
-                    {visibleRows.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">
-                          No students match "{search}".
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-b border border-t-0 border-slate-300 bg-slate-50 px-3 py-2.5 -mt-4">
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                  <span>
-                    Filled: <strong className="tabular-nums text-slate-900">{stats.filledCount} / {stats.total}</strong>
-                  </span>
-                  <span>
-                    Avg: <strong className="tabular-nums text-slate-900">{stats.avg}</strong>
-                  </span>
-                  <span>
-                    High: <strong className="tabular-nums text-slate-900">{stats.highest}</strong>
-                  </span>
-                  <span>
-                    Low: <strong className="tabular-nums text-slate-900">{stats.lowest}</strong>
-                  </span>
+                        </thead>
+                        <tbody>
+                        {students.map((s, r) => (
+                            <tr key={s.studentId} className="hover:bg-slate-50">
+                              <td className="border border-slate-300 px-2 text-left font-medium text-slate-700 bg-slate-50">{s.rollNo}</td>
+                              {cell(r, 0, 4, 'ut1')}
+                              {cell(r, 1, 4, 'ut1Improvement')}
+                              <td className={calc}>{s.finalUt1}</td>
+                              {cell(r, 2, 4, 'ut2')}
+                              {cell(r, 3, 4, 'ut2Improvement')}
+                              <td className={calc}>{s.finalUt2}</td>
+                              <td className={calc}>{s.maxUt}</td>
+                              <td className="border border-slate-300 px-2 text-center font-bold text-indigo-700 bg-indigo-50">{s.convertedTo30}</td>
+                            </tr>
+                        ))}
+                        </tbody>
+                      </table>
+                  ) : (
+                      <table className="w-full text-sm min-w-[800px] border-collapse bg-white">
+                        <thead className="bg-slate-100">
+                        <tr>
+                          <th className={`${th} text-left`}>Enrollment No</th>
+                          <th className={`${th} text-left`}>Name</th>
+                          <th className={`${th} bg-slate-200`}>UT to {scheme.utMaxMarks}</th>
+                          {scheme.isCieEnabled && (<>
+                            <th className={`${th} bg-slate-200`}>{scheme.utWeightagePercent}% UT</th>
+                            <th className={th}>CIE Param<br /><span className="text-[10px] font-normal">(Max: {scheme.cieMaxMarks})</span></th>
+                            <th className={`${th} bg-slate-200`}>{scheme.cieWeightagePercent}% CIE</th>
+                            <th className={`${th} text-indigo-800 bg-indigo-100`}>Total CIE</th>
+                          </>)}
+                          <th className={`${th} text-emerald-800 bg-emerald-100`}>Final Eval<br /><span className="text-[10px] font-normal">(Max: {scheme.finalMaxMarks})</span></th>
+                          <th className={`${th} text-emerald-900 bg-emerald-200`}>Total Final</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {students.map((s, r) => (
+                            <tr key={s.studentId} className="hover:bg-slate-50">
+                              <td className="border border-slate-300 px-2 text-left bg-slate-50">{s.examSeatNo}</td>
+                              <td className="border border-slate-300 px-2 text-left font-medium text-slate-700">{s.studentName}</td>
+                              <td className={calc}>{s.convertedTo30}</td>
+                              {scheme.isCieEnabled && (<>
+                                <td className={calc}>{(s.convertedTo30 * (scheme.utWeightagePercent / 100)).toFixed(2)}</td>
+                                {cell(r, 0, 2, 'cieParameters')}
+                                <td className={calc}>{(s.cieParameters * (scheme.cieWeightagePercent / 100)).toFixed(2)}</td>
+                                <td className="border border-slate-300 px-2 text-center font-bold text-indigo-700 bg-indigo-50">{s.totalCie}</td>
+                              </>)}
+                              {cell(r, 1, 2, 'finalEvaluation')}
+                              <td className="border border-slate-300 px-2 text-center font-bold text-emerald-800 bg-emerald-100">{s.totalFinal}</td>
+                            </tr>
+                        ))}
+                        </tbody>
+                      </table>
+                  )}
                 </div>
+              </Card>
 
-                <div className="flex gap-2">
-                  <Button variant="outline" disabled={locked || busy || stats.invalidCount > 0} onClick={() => save(false)}>
-                    Save Draft
-                  </Button>
-                  <Button disabled={locked || busy || stats.invalidCount > 0} onClick={() => save(true)}>
-                    Submit
-                  </Button>
-                </div>
+              <div className="flex justify-end gap-3 mt-4">
+                <Button variant="outline" disabled={saving || allLocked} onClick={() => persist(false)}>Save Draft</Button>
+                <Button disabled={saving || allLocked} onClick={() => window.confirm('Submit all marks to HOD? They cannot be edited until HOD returns them.') && persist(true)}>
+                  Submit to HOD
+                </Button>
               </div>
             </>
-          )}
-        </CardBody>
-      </Card>
-      )}
-    </div>
+        )}
+      </div>
   );
 }
