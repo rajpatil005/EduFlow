@@ -21,4 +21,15 @@ public class Department {
 
     @Column(nullable = false, unique = true, length = 20)
     private String code;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
 }

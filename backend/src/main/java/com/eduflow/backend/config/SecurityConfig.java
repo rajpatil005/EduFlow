@@ -104,6 +104,15 @@ public class SecurityConfig {
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // HOD manages teacher assignments and students
+                        .requestMatchers("/api/admin/teacher-assignments/**", "/api/admin/students/**")
+                        .hasAnyRole("ADMIN", "HOD")
+                        // HOD needs to read these to fill dropdowns
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/admin/subjects/**", "/api/admin/divisions/**", "/api/admin/semesters/**",
+                                "/api/admin/programmes/**", "/api/admin/academic-years/**")
+                        .hasAnyRole("ADMIN", "HOD")
+                        // Everything else under /api/admin is admin-only
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
@@ -123,7 +132,7 @@ public class SecurityConfig {
     public UrlBasedCorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowCredentials(true);
-        
+
         configuration.setAllowedOrigins(List.of(allowedOrigins.split(",")));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));

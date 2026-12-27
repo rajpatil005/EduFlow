@@ -5,5 +5,10 @@ import java.util.UUID;
 public record DepartmentResponse(
         UUID id,
         String name,
-        String code
-) {}
+        String code,
+        boolean active
+) {
+    public DepartmentResponse(UUID id, String name, String code) {
+        this(id, name, code, true);
+    }
+}

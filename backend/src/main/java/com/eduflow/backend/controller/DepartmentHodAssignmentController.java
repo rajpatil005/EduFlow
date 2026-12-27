@@ -1,19 +1,13 @@
+
 package com.eduflow.backend.controller;
 
-import com.eduflow.backend.dto.request.AssignHodRequest;
 import com.eduflow.backend.dto.response.HodAssignmentResponse;
-import com.eduflow.backend.entity.Role;
-import com.eduflow.backend.entity.User;
 import com.eduflow.backend.repository.UserRepository;
 import com.eduflow.backend.service.DepartmentHodAssignmentService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -24,4 +18,17 @@ public class DepartmentHodAssignmentController {
     private final DepartmentHodAssignmentService hodAssignmentService;
     private final UserRepository userRepository;
 
+    @GetMapping("/{departmentId}/hod")
+    public HodAssignmentResponse getCurrentHod(
+            @PathVariable UUID departmentId) {
+
+        return hodAssignmentService.getCurrentHod(departmentId);
+    }
+
+    @GetMapping("/{departmentId}/hod/history")
+    public List<HodAssignmentResponse> getHodHistory(
+            @PathVariable UUID departmentId) {
+
+        return hodAssignmentService.getHodHistory(departmentId);
+    }
 }

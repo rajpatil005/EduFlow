@@ -1,7 +1,7 @@
 
 package com.eduflow.backend.mapper;
 
-import com.eduflow.backend.dto.AttendanceRecordResponse;
+import com.eduflow.backend.dto.response.AttendanceRecordResponse;
 import com.eduflow.backend.entity.AttendanceRecord;
 import org.springframework.stereotype.Component;
 

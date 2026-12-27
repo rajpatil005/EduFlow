@@ -1,42 +1,48 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { subjectApi, subjectError, type TeacherSubject, type SyllabusUnit } from '@/services/subjectApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/common/EmptyState';
 
 export default function Syllabus() {
-  const [subjectId, setSubjectId] = useState('');
-  const syllabusUrl = subjectId ? `https://example.com/syllabus/${subjectId}.pdf` : '';
+    const [subjects, setSubjects] = useState<TeacherSubject[]>([]);
+    const [subjectId, setSubjectId] = useState('');
+    const [units, setUnits] = useState<SyllabusUnit[]>([]);
+    const [message, setMessage] = useState('');
 
-  return (
-    <div>
-      <PageHeader title="Syllabus" subtitle="View and download subject syllabus" />
+    useEffect(() => {
+        subjectApi.mine().then(setSubjects).catch(e => setMessage(subjectError(e)));
+    }, []);
 
-      <Card className="mb-5">
-        <CardBody>
-          <Select label="Subject" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="">Select subject</option>
-            <option value="s1">DBMS</option>
-            <option value="s2">AI</option>
-          </Select>
-        </CardBody>
-      </Card>
+    useEffect(() => {
+        setUnits([]);
+        if (!subjectId) return;
+        setMessage('Loading...');
+        let stale = false;
+        subjectApi.syllabus(subjectId)
+            .then(d => { if (!stale) { setUnits(d); setMessage(d.length ? '' : 'No syllabus added.'); } })
+            .catch(e => { if (!stale) setMessage(subjectError(e)); });
+        return () => { stale = true; };
+    }, [subjectId]);
 
-      {!subjectId ? (
-        <Card><CardBody><EmptyState title="Select a subject" description="Choose a subject to view its syllabus." /></CardBody></Card>
-      ) : (
-        <Card>
-          <CardBody>
-            <h3 className="text-base font-semibold mb-3">Syllabus PDF</h3>
-            <p className="text-sm text-slate-500 mb-4">View or download the syllabus for this subject.</p>
-            <div className="flex gap-2">
-              <Button onClick={() => window.open(syllabusUrl, '_blank')}>View PDF</Button>
-              <Button variant="outline" onClick={() => { const a = document.createElement('a'); a.href = syllabusUrl; a.download = `syllabus-${subjectId}.pdf`; a.click(); }}>Download</Button>
-            </div>
-          </CardBody>
-        </Card>
-      )}
-    </div>
-  );
+    // एकाच subject च्या अनेक divisions असल्या तरी एकदाच दाखव
+    const unique = [...new Map(subjects.map(s => [s.id, s])).values()];
+
+    return (
+        <div>
+            <PageHeader title="Syllabus" subtitle="View subject syllabus" />
+            <Card>
+                <CardBody className="space-y-4">
+                    <Select label="Subject" value={subjectId} onChange={e => setSubjectId(e.target.value)}>
+                        <option value="">Select subject</option>
+                        {unique.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </Select>
+                    {message && <p className="text-sm text-slate-500">{message}</p>}
+                    {units.map(u => (
+                        <p key={u.unitNumber} className="border-b pb-2">Unit {u.unitNumber}: {u.title}</p>
+                    ))}
+                </CardBody>
+            </Card>
+        </div>
+    );
 }

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -30,28 +31,39 @@ public class DepartmentHodAssignmentService {
     private final TeacherRepository teacherRepository;
     private final UserRepository userRepository;
 
+    // Assign HOD using admin's UUID
     @Transactional
     public HodAssignmentResponse assignHod(
             UUID departmentId,
             UUID teacherId,
             UUID assignedByUserId) {
 
-        // 1. Check department exists
-        if (!departmentRepository.existsById(departmentId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Department not found"
-            );
-        }
+        // Check department exists
+        ensureDepartmentExists(departmentId);
 
-        // 2. Check teacher exists
+        // Check teacher exists
         Teacher teacher = teacherRepository.findById(teacherId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Teacher not found"
                 ));
 
-        // 3. Ensure teacher belongs to this department
+        // Get teacher's user account
+        User newHodUser = userRepository.findById(teacher.getUserId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Teacher user account not found"
+                ));
+
+        // Ensure teacher is active
+        if (!newHodUser.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot assign an inactive teacher as HOD"
+            );
+        }
+
+        // Ensure teacher belongs to this department
         if (!departmentId.equals(teacher.getDepartmentId())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -59,13 +71,13 @@ public class DepartmentHodAssignmentService {
             );
         }
 
-        // 4. Find current active HOD assignment
+        // Find current active HOD assignment
         var currentAssignment =
                 assignmentRepository.findByDepartmentIdAndEndedAtIsNull(
                         departmentId
                 );
 
-        // 5. Check whether this teacher is already HOD
+        // Prevent assigning the same HOD again
         if (currentAssignment.isPresent()
                 && currentAssignment.get().getTeacherId().equals(teacherId)) {
 
@@ -75,19 +87,36 @@ public class DepartmentHodAssignmentService {
             );
         }
 
-        // 6. Revert previous HOD role to TEACHER
-        currentAssignment.ifPresent(assignment -> {
+        // Check whether the new HOD is already assigned to another department
+        boolean alreadyHod = assignmentRepository
+                .existsByTeacherIdAndEndedAtIsNull(teacherId);
 
-            assignment.setEndedAt(Instant.now());
-            assignmentRepository.save(assignment);
+        if (alreadyHod) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This teacher is already assigned as an active HOD in another department"
+            );
+        }
 
+// End previous HOD assignment and revert previous HOD role
+        if (currentAssignment.isPresent()) {
+
+            DepartmentHodAssignment previousAssignment = currentAssignment.get();
+
+            // End previous HOD appointment
+            previousAssignment.setEndedAt(Instant.now());
+
+            assignmentRepository.saveAndFlush(previousAssignment);
+
+            // Find previous HOD teacher
             Teacher previousTeacher = teacherRepository
-                    .findById(assignment.getTeacherId())
+                    .findById(previousAssignment.getTeacherId())
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "Previous HOD teacher not found"
                     ));
 
+            // Find previous HOD user
             User previousUser = userRepository
                     .findById(previousTeacher.getUserId())
                     .orElseThrow(() -> new ResponseStatusException(
@@ -95,22 +124,17 @@ public class DepartmentHodAssignmentService {
                             "Previous HOD user not found"
                     ));
 
+            // Revert previous HOD to normal teacher
             previousUser.changeRole(Role.TEACHER);
+
             userRepository.save(previousUser);
-        });
+        }
 
-        // 7. Promote new teacher to HOD
-        User newHodUser = userRepository
-                .findById(teacher.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Teacher user account not found"
-                ));
-
+        // Promote new teacher to HOD
         newHodUser.changeRole(Role.HOD);
-        userRepository.save(newHodUser);
 
-        // 8. Create new HOD assignment
+        userRepository.save(newHodUser);
+        // Create new HOD assignment
         DepartmentHodAssignment newAssignment =
                 new DepartmentHodAssignment();
 
@@ -123,16 +147,12 @@ public class DepartmentHodAssignmentService {
         DepartmentHodAssignment savedAssignment =
                 assignmentRepository.save(newAssignment);
 
-        // 9. Return response
-        return new HodAssignmentResponse(
-                savedAssignment.getDepartmentId(),
-                savedAssignment.getTeacherId(),
-                savedAssignment.getAssignedBy(),
-                savedAssignment.getAssignedAt(),
-                "HOD assigned successfully"
-        );
+        // Return response
+        return toResponse(savedAssignment, "HOD assigned successfully");
     }
 
+    // Assign HOD using authenticated admin's email
+    @Transactional
     public HodAssignmentResponse assignHodByAdminEmail(
             UUID departmentId,
             UUID teacherId,
@@ -146,5 +166,69 @@ public class DepartmentHodAssignmentService {
                 .getId();
 
         return assignHod(departmentId, teacherId, assignedByUserId);
+    }
+
+    // Get current HOD
+    @Transactional(readOnly = true)
+    public HodAssignmentResponse getCurrentHod(UUID departmentId) {
+
+        ensureDepartmentExists(departmentId);
+
+        DepartmentHodAssignment assignment = assignmentRepository
+                .findByDepartmentIdAndEndedAtIsNull(departmentId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "No active HOD assigned to this department"
+                ));
+
+        return toResponse(assignment, "Current HOD");
+    }
+
+    // Get HOD assignment history
+    @Transactional(readOnly = true)
+    public List<HodAssignmentResponse> getHodHistory(UUID departmentId) {
+
+        ensureDepartmentExists(departmentId);
+
+        return assignmentRepository
+                .findAllByDepartmentIdOrderByAssignedAtDesc(departmentId)
+                .stream()
+                .map(assignment ->
+                        toResponse(assignment, historyMessage(assignment)))
+                .toList();
+    }
+
+    // Common department validation
+    private void ensureDepartmentExists(UUID departmentId) {
+
+        if (!departmentRepository.existsById(departmentId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Department not found"
+            );
+        }
+    }
+
+    // Generate history message
+    private String historyMessage(DepartmentHodAssignment assignment) {
+
+        return assignment.getEndedAt() == null
+                ? "Current HOD appointment"
+                : "Previous HOD appointment";
+    }
+
+    // Convert entity into response DTO
+    private HodAssignmentResponse toResponse(
+            DepartmentHodAssignment assignment,
+            String message) {
+
+        return new HodAssignmentResponse(
+                assignment.getDepartmentId(),
+                assignment.getTeacherId(),
+                assignment.getAssignedBy(),
+                assignment.getAssignedAt(),
+                assignment.getEndedAt(),
+                message
+        );
     }
 }
