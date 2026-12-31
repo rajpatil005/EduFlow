@@ -47,6 +47,13 @@ public class AuthService {
             );
         }
 
+        if (!user.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Account is deactivated. Contact administrator."
+            );
+        }
+
         String token = jwtService.generateToken(user);
 
         return new LoginResponse(

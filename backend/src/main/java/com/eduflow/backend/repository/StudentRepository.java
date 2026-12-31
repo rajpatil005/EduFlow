@@ -5,6 +5,7 @@ import com.eduflow.backend.entity.Student;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface StudentRepository
@@ -39,4 +40,6 @@ public interface StudentRepository
     );
 
     boolean existsByDivision_Id(UUID divisionId);
+
+    Optional<Student> findByUser_Id(UUID userId);
 }

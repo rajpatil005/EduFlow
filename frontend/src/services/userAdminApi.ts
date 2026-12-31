@@ -17,5 +17,7 @@ export const userAdminApi = {
     createTeacher: (body: { name: string; email: string; password: string; employeeId: string; departmentId: string }) =>
         api.post('/admin/teachers', body),
     update: (id: string, body: { name: string; email: string }) => api.put(`/users/${id}`, body),
+    deactivate: (id: string) => api.patch<User>(`/users/${id}/deactivate`),
+    activate: (id: string) => api.patch<User>(`/users/${id}/activate`),
     remove: (id: string) => api.delete(`/users/${id}`),
 };

@@ -30,4 +30,6 @@ public interface AttendanceRecordRepository
     List<AttendanceRecord> findByTeacherAssignmentId(
             UUID teacherAssignmentId
     );
+
+    boolean existsByStudentId(UUID studentId);
 }

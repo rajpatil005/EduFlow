@@ -17,4 +17,8 @@ public interface DepartmentHodAssignmentRepository
     findAllByDepartmentIdOrderByAssignedAtDesc(UUID departmentId);
 
     boolean existsByTeacherIdAndEndedAtIsNull(UUID teacherId);
+
+    boolean existsByTeacherId(UUID teacherId);
+
+    boolean existsByAssignedBy(UUID assignedBy);
 }

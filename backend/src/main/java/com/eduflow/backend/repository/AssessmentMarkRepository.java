@@ -19,4 +19,6 @@ public interface AssessmentMarkRepository
     );
 
     boolean existsByAssessment_Id(UUID assessmentId);
+
+    boolean existsByStudent_Id(UUID studentId);
 }

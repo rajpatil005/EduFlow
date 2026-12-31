@@ -1,4 +1,3 @@
-
 package com.eduflow.backend.controller;
 
 import com.eduflow.backend.dto.request.UpdateUserRequest;
@@ -11,6 +10,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -43,10 +44,26 @@ public class UserController {
         return userService.updateUserById(id, request);
     }
 
+    @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse deactivateUser(
+            @PathVariable UUID id,
+            Authentication authentication) {
+        return userService.deactivateUser(id, authentication != null ? authentication.getName() : null);
+    }
+
+    @PatchMapping("/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse activateUser(@PathVariable UUID id) {
+        return userService.activateUser(id);
+    }
+
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUserById(
-            @PathVariable UUID id) {
-        userService.deleteUserById(id);
+            @PathVariable UUID id,
+            Authentication authentication) {
+        userService.deleteUserById(id, authentication != null ? authentication.getName() : null);
         return ResponseEntity.noContent().build();
     }
 }

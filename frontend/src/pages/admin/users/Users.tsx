@@ -68,6 +68,21 @@ export default function Users() {
         }
     };
 
+    const handleToggleActive = async (u: User) => {
+        try {
+            if (u.active) {
+                await userAdminApi.deactivate(u.id);
+                showToast('User deactivated', 'success');
+            } else {
+                await userAdminApi.activate(u.id);
+                showToast('User activated', 'success');
+            }
+            await load();
+        } catch (e) {
+            fail(e);
+        }
+    };
+
     const openEdit = (u: User) => {
         setEditingId(u.id);
         setForm({ ...emptyForm, name: u.name, email: u.email });
@@ -83,8 +98,17 @@ export default function Users() {
             key: 'role',
             header: 'Role',
             render: (r) => (
-                <Badge variant={r.role === 'HOD' ? 'purple' : r.role === 'TEACHER' ? 'info' : 'danger'}>
+                <Badge variant={r.role === 'HOD' ? 'purple' : r.role === 'TEACHER' ? 'info' : r.role === 'STUDENT' ? 'warning' : 'danger'}>
                     {r.role}
+                </Badge>
+            )
+        },
+        {
+            key: 'active',
+            header: 'Status',
+            render: (r) => (
+                <Badge variant={r.active ? 'success' : 'default'}>
+                    {r.active ? 'Active' : 'Inactive'}
                 </Badge>
             )
         },
@@ -92,8 +116,11 @@ export default function Users() {
             key: 'actions',
             header: 'Actions',
             render: (r) => (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => openEdit(r)}>Edit</Button>
+                    <Button size="sm" variant="outline" onClick={() => handleToggleActive(r)}>
+                        {r.active ? 'Deactivate' : 'Activate'}
+                    </Button>
                     <Button size="sm" variant="danger" onClick={() => setDeleteId(r.id)}>Delete</Button>
                 </div>
             )
