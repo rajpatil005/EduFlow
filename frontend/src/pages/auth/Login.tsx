@@ -24,9 +24,13 @@ export default function Login() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
-    if (!email.trim() || !password.trim()) {
+    const trimmedEmail = email.trim();
+    const selectedRole = role;
+
+    if (!trimmedEmail || !password.trim()) {
       setError('Please enter your email and password.');
       return;
     }
@@ -34,13 +38,26 @@ export default function Login() {
     try {
       setLoading(true);
 
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/login`, {
+      const apiUrl =
+        import.meta.env.VITE_API_URL ||
+        import.meta.env.VITE_API_BASE_URL ||
+        'http://localhost:8080/api';
+
+      const response = await fetch(`${apiUrl}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: trimmedEmail, password }),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: Record<string, any> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = {};
+        }
+      }
 
       if (!response.ok) {
         throw new Error(data.message || data.error || 'Invalid email or password.');
@@ -50,8 +67,8 @@ export default function Login() {
         throw new Error('Invalid authentication response from server.');
       }
 
-      // Role mismatch check
-      if (data.role !== role) {
+      // Role mismatch check against the role selected at submit time
+      if (data.role !== selectedRole) {
         throw new Error(
             `Access Denied! This account is registered as ${data.role}. Please select the correct role.`
         );
@@ -59,8 +76,8 @@ export default function Login() {
 
       const authenticatedUser = {
         id: data.userId,
-        name: data.name || email.split('@')[0],
-        email: data.email || email.trim(),
+        name: data.name || trimmedEmail.split('@')[0],
+        email: data.email || trimmedEmail,
         role: data.role as UserRole,
       };
 
@@ -99,6 +116,7 @@ export default function Login() {
                   type="email"
                   placeholder="you@example.com"
                   value={email}
+                  disabled={loading}
                   onChange={(e) => setEmail(e.target.value)}
               />
 
@@ -107,6 +125,7 @@ export default function Login() {
                   type="password"
                   placeholder="Enter your password"
                   value={password}
+                  disabled={loading}
                   onChange={(e) => setPassword(e.target.value)}
               />
 
@@ -117,8 +136,9 @@ export default function Login() {
                 <select
                     id="role"
                     value={role}
+                    disabled={loading}
                     onChange={(e) => setRole(e.target.value as UserRole)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
                 >
                   <option value="TEACHER">Teacher</option>
                   <option value="HOD">Head of Department (HOD)</option>
