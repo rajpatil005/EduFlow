@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type Item = Assessment & { maxMarks: number };
 interface Row { name: string; rollNo: string | null; enrollmentNo: string | null; marksObtained: number | null }
@@ -18,12 +19,14 @@ const cell = (v: unknown) => {
 export default function Reports() {
   const { showToast } = useToast();
   const [items, setItems] = useState<Item[]>([]);
-  const  [message, setMessage] = useState('Loading...');
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     api.get<Item[]>('/hod/assessments')
         .then(r => { setItems(r.data); setMessage(r.data.length ? '' : 'No assessments to report.'); })
-        .catch(e => setMessage(errorText(e)));
+        .catch(e => setMessage(errorText(e)))
+        .finally(() => setLoading(false));
   }, []);
 
   const download = async (a: Item) => {
@@ -47,13 +50,17 @@ export default function Reports() {
         <PageHeader title="Reports" subtitle="Download marks reports" />
         <Card>
            <CardBody className="space-y-3">
-             {message && <p className="text-sm text-slate-500">{message}</p>}
-            {items.map(a => (
-                <div key={a.id} className="flex items-center justify-between border-b pb-2">
-                   <span>{a.name} · {a.assessmentDate} · {a.status}</span>
-                  <Button size="sm" variant="outline" onClick={() => download(a)}>Download CSV</Button>
-                </div>
-            ))}
+             {loading ? <LoadingState message="Loading reports..." /> : (
+                 <>
+                   {message && <p className="text-sm text-slate-500">{message}</p>}
+                   {items.map(a => (
+                       <div key={a.id} className="flex items-center justify-between border-b pb-2">
+                          <span>{a.name} · {a.assessmentDate} · {a.status}</span>
+                         <Button size="sm" variant="outline" onClick={() => download(a)}>Download CSV</Button>
+                       </div>
+                   ))}
+                 </>
+             )}
           </CardBody>
         </Card>
       </div>

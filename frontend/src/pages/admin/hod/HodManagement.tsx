@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { TableSkeleton } from '@/components/common/LoadingState';
 
 interface Staff { teacherId: string; name: string; employeeId: string; isActive: boolean }
 interface Overview {
@@ -19,6 +20,7 @@ export default function HodManagement() {
   const { showToast } = useToast();
   const [rows, setRows] = useState<Overview[]>([]);
   const [pick, setPick] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
 
   const fail = (e: unknown) =>
@@ -31,6 +33,8 @@ export default function HodManagement() {
       setRows(views.map(v => v.data));
     } catch (e) {
       fail(e);
+    } finally {
+      setLoading(false);
     }
   };
   useEffect(() => { load(); }, []);
@@ -54,7 +58,9 @@ export default function HodManagement() {
   return (
       <div>
         <PageHeader title="HOD Management" subtitle="Assign a teacher as Head of Department" />
-        {rows.length === 0 && <p className="text-sm text-slate-500">No departments.</p>}
+        {loading ? <TableSkeleton rows={4} /> : (
+            <>
+              {rows.length === 0 && <p className="text-sm text-slate-500">No departments.</p>}
         <div className="space-y-4">
           {rows.map(d => {
             const candidates = d.teachers.filter(t => t.isActive && t.teacherId !== d.hod?.teacherId);
@@ -85,6 +91,8 @@ export default function HodManagement() {
             );
           })}
         </div>
+            </>
+        )}
       </div>
   );
 }

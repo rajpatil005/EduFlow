@@ -6,6 +6,7 @@ import {Select} from '@/components/ui/Select';
 import {Modal} from '@/components/ui/Modal';
 import {Badge} from '@/components/ui/Badge';
 import {DataTable, Column} from '@/components/tables/DataTable';
+import {TableSkeleton} from '@/components/common/LoadingState';
 import {ConfirmDialog} from '@/components/ui/ConfirmDialog';
 import {useToast} from '@/components/ui/Toast';
 import {userAdminApi, type User} from '@/services/userAdminApi';
@@ -22,10 +23,11 @@ export default function Users() {
     const [deleteId, setDeleteId] = useState<string | null>(null);
     const [filterRole, setFilterRole] = useState('');
     const [form, setForm] = useState(emptyForm);
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
     const fail = (e: unknown) => showToast(errorText(e), 'error');
-    const load = () => userAdminApi.list().then(setData).catch(fail);
+    const load = () => userAdminApi.list().then(setData).catch(fail).finally(() => setLoading(false));
 
     useEffect(() => {
         load();
@@ -151,7 +153,9 @@ export default function Users() {
                 </Select>
             </div>
 
-            <DataTable columns={columns} data={filteredData} keyField="id" emptyTitle="No users found" />
+            {loading ? <TableSkeleton rows={6} /> : (
+                <DataTable columns={columns} data={filteredData} keyField="id" emptyTitle="No users found" />
+            )}
 
             <Modal
                 open={modalOpen}

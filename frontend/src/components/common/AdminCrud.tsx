@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { TableSkeleton } from '@/components/common/LoadingState';
 
 type Option = [string, string];
 export interface Field {
@@ -31,10 +32,11 @@ export default function AdminCrud({ title, url, fields, show, editable, activata
     const [options, setOptions] = useState<Record<string, Option[]>>({});
     const [form, setForm] = useState<Record<string, string>>({});
     const [editId, setEditId] = useState('');
+    const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
 
     const fail = (e: unknown) => showToast(errorText(e), 'error');
-    const load = () => api.get(url).then(r => setRows(r.data)).catch(fail);
+    const load = () => api.get(url).then(r => setRows(r.data)).catch(fail).finally(() => setLoading(false));
 
     useEffect(() => {
         load();
@@ -87,6 +89,7 @@ export default function AdminCrud({ title, url, fields, show, editable, activata
                     <Button disabled={busy} onClick={save}>{editId ? 'Update' : 'Add'}</Button>
                 </CardBody>
             </Card>
+            {loading ? <TableSkeleton rows={5} /> : (
             <Card>
                 <CardBody className="space-y-2">
                     {rows.length === 0 && <p className="text-sm text-slate-500">No records.</p>}
@@ -106,6 +109,7 @@ export default function AdminCrud({ title, url, fields, show, editable, activata
                     ))}
                 </CardBody>
             </Card>
+            )}
         </div>
     );
 }

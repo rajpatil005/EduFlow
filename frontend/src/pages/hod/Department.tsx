@@ -3,21 +3,26 @@ import { getMyDepartment, type DepartmentOverview } from '@/services/hodDepartme
 import { errorText } from '@/services/departmentApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
+import { LoadingState } from '@/components/common/LoadingState';
 
 export default function Department() {
     const [dept, setDept] = useState<DepartmentOverview | null>(null);
-    const [message, setMessage] = useState('Loading...');
+    const [loading, setLoading] = useState(true);
+    const [message, setMessage] = useState('');
 
     useEffect(() => {
         getMyDepartment()
             .then(d => { setDept(d); setMessage(d ? '' : 'You are not assigned as HOD of any department.'); })
-            .catch(e => setMessage(errorText(e)));
+            .catch(e => setMessage(errorText(e)))
+            .finally(() => setLoading(false));
     }, []);
 
     return (
         <div>
             <PageHeader title="My Department" subtitle="Department overview" />
-            {message && <p className="text-sm text-slate-500">{message}</p>}
+            {loading ? <LoadingState message="Loading department..." /> : (
+                <>
+                    {message && <p className="text-sm text-slate-500">{message}</p>}
             {dept && (
                 <Card>
                     <CardBody className="space-y-1">
@@ -26,6 +31,8 @@ export default function Department() {
                         <p className="text-sm text-slate-500">Teachers: {dept.teachers.length}</p>
                     </CardBody>
                 </Card>
+            )}
+                </>
             )}
         </div>
     );

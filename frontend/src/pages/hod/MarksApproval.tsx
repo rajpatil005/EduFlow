@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { LoadingState } from '@/components/common/LoadingState';
 
 interface Row { studentId: string; name: string; rollNo: string | null; marksObtained: number | null }
 
@@ -16,12 +17,17 @@ export default function MarksApproval() {
   const [rows, setRows] = useState<Row[]>([]);
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('Loading...');
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
 
   const fail = (e: unknown) => showToast(errorText(e), 'error');
-  const load = () => api.get('/hod/assessments')
-      .then(r => { setItems(r.data); setMessage(r.data.length ? '' : 'No submitted marks to review.'); })
-      .catch(e => setMessage(errorText(e)));
+  const load = () => {
+    setLoading(true);
+    api.get('/hod/assessments')
+        .then(r => { setItems(r.data); setMessage(r.data.length ? '' : 'No submitted marks to review.'); })
+        .catch(e => setMessage(errorText(e)))
+        .finally(() => setLoading(false));
+  };
   useEffect(() => { load(); }, []);
 
   useEffect(() => {
@@ -53,8 +59,10 @@ export default function MarksApproval() {
   return (
       <div>
         <PageHeader title="Marks Approval" subtitle="Review marks submitted by teachers" />
-        {message && <p className="mb-3 text-sm text-slate-500">{message}</p>}
-        <div className="space-y-3">
+        {loading ? <LoadingState message="Loading submissions..." /> : (
+            <>
+              {message && <p className="mb-3 text-sm text-slate-500">{message}</p>}
+              <div className="space-y-3">
           {items.map(a => (
               <Card key={a.id}>
                 <CardBody className="space-y-3">
@@ -85,7 +93,9 @@ export default function MarksApproval() {
                 </CardBody>
               </Card>
           ))}
-        </div>
+              </div>
+            </>
+        )}
       </div>
   );
 }

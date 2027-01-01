@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { LoadingState } from '@/components/common/LoadingState';
 
 interface Student { id: string; name: string; rollNo: string }
 
@@ -19,6 +20,7 @@ export default function Attendance() {
   const [saved, setSaved] = useState<AttendanceRecord[] | null>(null);
   const [status, setStatus] = useState<Record<string, AttendanceStatus>>({});
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
 
@@ -29,8 +31,9 @@ export default function Attendance() {
   }, []);
 
   useEffect(() => {
-    setStudents([]); setSaved(null); setStatus({});
+    setStudents([]); setSaved(null); setStatus({}); setMessage('');
     if (!current) return;
+    setLoading(true);
     let stale = false;
     Promise.all([
       api.get<Student[]>(`/teacher/students?divisionId=${current.divisionId}`),
@@ -42,7 +45,8 @@ export default function Attendance() {
       setSaved(rows);
       setStatus(Object.fromEntries(rows.map(r => [r.studentId, r.status])));
       setMessage(s.data.length ? '' : 'No students in this division.');
-    }).catch(e => { if (!stale) setMessage(subjectError(e)); });
+    }).catch(e => { if (!stale) setMessage(subjectError(e)); })
+      .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
   }, [assignmentId, date, version]);
 
@@ -77,17 +81,21 @@ export default function Attendance() {
               {classes.map(c => <option key={c.assignmentId} value={c.assignmentId}>{c.name} - {c.divisionName}</option>)}
             </select>
             <input type="date" className="ml-3 rounded border px-2 py-2 text-slate-900" value={date} onChange={e => setDate(e.target.value)} />
-            {message && <p className="text-sm text-slate-500">{message}</p>}
-            {students.map(s => (
-                <div key={s.id} className="flex items-center justify-between border-b pb-2">
-                  <span>{s.rollNo} {s.name}</span>
-                  <select className="rounded border px-2 py-1 text-slate-900" value={status[s.id] ?? 'PRESENT'}
-                          onChange={e => setStatus({ ...status, [s.id]: e.target.value as AttendanceStatus })}>
-                    {['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].map(v => <option key={v}>{v}</option>)}
-                  </select>
-                </div>
-            ))}
-            {students.length > 0 && <Button disabled={busy || !saved} onClick={save}>Save Attendance</Button>}
+            {loading ? <LoadingState message="Loading attendance..." /> : (
+                <>
+                  {message && <p className="text-sm text-slate-500">{message}</p>}
+                  {students.map(s => (
+                      <div key={s.id} className="flex items-center justify-between border-b pb-2">
+                        <span>{s.rollNo} {s.name}</span>
+                        <select className="rounded border px-2 py-1 text-slate-900" value={status[s.id] ?? 'PRESENT'}
+                                onChange={e => setStatus({ ...status, [s.id]: e.target.value as AttendanceStatus })}>
+                          {['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].map(v => <option key={v}>{v}</option>)}
+                        </select>
+                      </div>
+                  ))}
+                  {students.length > 0 && <Button disabled={busy || !saved} onClick={save}>Save Attendance</Button>}
+                </>
+            )}
           </CardBody>
         </Card>
       </div>

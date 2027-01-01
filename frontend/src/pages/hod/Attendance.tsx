@@ -3,6 +3,7 @@ import api from '@/services/api';
 import { errorText } from '@/services/departmentApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
+import { LoadingState } from '@/components/common/LoadingState';
 
 interface Subject { id: string; name: string; code: string }
 interface Student { id: string; name: string; rollNo: string }
@@ -13,6 +14,7 @@ export default function Attendance() {
     const [students, setStudents] = useState<Student[]>([]);
     const [records, setRecords] = useState<Record[]>([]);
     const [subjectId, setSubjectId] = useState('');
+    const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
 
     useEffect(() => {
@@ -23,12 +25,14 @@ export default function Attendance() {
 
     useEffect(() => {
         setRecords([]);
+        setMessage('');
         if (!subjectId) return;
-        setMessage('Loading...');
+        setLoading(true);
         let stale = false;
         api.get<Record[]>(`/attendance-records/subject/${subjectId}`)
             .then(r => { if (!stale) { setRecords(r.data); setMessage(r.data.length ? '' : 'No attendance marked yet.'); } })
-            .catch(e => { if (!stale) setMessage(errorText(e)); });
+            .catch(e => { if (!stale) setMessage(errorText(e)); })
+            .finally(() => { if (!stale) setLoading(false); });
         return () => { stale = true; };
     }, [subjectId]);
 
@@ -49,13 +53,17 @@ export default function Attendance() {
                         <option value="">Select subject</option>
                         {subjects.map(s => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
                     </select>
-                    {message && <p className="text-sm text-slate-500">{message}</p>}
-                    {rows.map(s => (
-                        <p key={s.id} className="flex justify-between border-b pb-2">
-                            <span>{s.rollNo} {s.name}</span>
-                            <span>{s.present}/{s.total} ({Math.round((s.present / s.total) * 100)}%)</span>
-                        </p>
-                    ))}
+                    {loading ? <LoadingState message="Loading attendance..." /> : (
+                        <>
+                            {message && <p className="text-sm text-slate-500">{message}</p>}
+                            {rows.map(s => (
+                                <p key={s.id} className="flex justify-between border-b pb-2">
+                                    <span>{s.rollNo} {s.name}</span>
+                                    <span>{s.present}/{s.total} ({Math.round((s.present / s.total) * 100)}%)</span>
+                                </p>
+                            ))}
+                        </>
+                    )}
                 </CardBody>
             </Card>
         </div>

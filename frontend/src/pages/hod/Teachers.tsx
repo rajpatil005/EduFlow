@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { LoadingState } from '@/components/common/LoadingState';
 
 const empty = { name: '', email: '', password: '', employeeId: '' };
 
@@ -13,12 +14,14 @@ export default function Teachers() {
   const { showToast } = useToast();
   const [dept, setDept] = useState<DepartmentOverview | null>(null);
   const [form, setForm] = useState(empty);
-  const [message, setMessage] = useState('Loading...');
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = () => getMyDepartment()
       .then(d => { setDept(d); setMessage(d ? '' : 'You are not assigned as HOD of any department.'); })
-      .catch(e => setMessage(errorText(e)));
+      .catch(e => setMessage(errorText(e)))
+      .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   const add = async () => {
@@ -47,7 +50,9 @@ export default function Teachers() {
   return (
       <div>
         <PageHeader title="Teachers" subtitle={dept ? `Teachers of ${dept.departmentName}` : 'Teachers of your department'} />
-        {message && <p className="mb-3 text-sm text-slate-500">{message}</p>}
+        {loading ? <LoadingState message="Loading teachers..." /> : (
+            <>
+              {message && <p className="mb-3 text-sm text-slate-500">{message}</p>}
         {dept && (
             <>
               <Card className="mb-5">
@@ -68,6 +73,8 @@ export default function Teachers() {
                   ))}
                 </CardBody>
               </Card>
+            </>
+        )}
             </>
         )}
       </div>

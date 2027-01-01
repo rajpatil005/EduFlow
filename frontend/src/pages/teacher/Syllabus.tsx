@@ -3,11 +3,13 @@ import { subjectApi, subjectError, type TeacherSubject, type SyllabusUnit } from
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { LoadingState } from '@/components/common/LoadingState';
 
 export default function Syllabus() {
     const [subjects, setSubjects] = useState<TeacherSubject[]>([]);
     const [subjectId, setSubjectId] = useState('');
     const [units, setUnits] = useState<SyllabusUnit[]>([]);
+    const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
 
     useEffect(() => {
@@ -16,12 +18,14 @@ export default function Syllabus() {
 
     useEffect(() => {
         setUnits([]);
+        setMessage('');
         if (!subjectId) return;
-        setMessage('Loading...');
+        setLoading(true);
         let stale = false;
         subjectApi.syllabus(subjectId)
             .then(d => { if (!stale) { setUnits(d); setMessage(d.length ? '' : 'No syllabus added.'); } })
-            .catch(e => { if (!stale) setMessage(subjectError(e)); });
+            .catch(e => { if (!stale) setMessage(subjectError(e)); })
+            .finally(() => { if (!stale) setLoading(false); });
         return () => { stale = true; };
     }, [subjectId]);
 
@@ -37,10 +41,14 @@ export default function Syllabus() {
                         <option value="">Select subject</option>
                         {unique.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </Select>
-                    {message && <p className="text-sm text-slate-500">{message}</p>}
-                    {units.map(u => (
-                        <p key={u.unitNumber} className="border-b pb-2">Unit {u.unitNumber}: {u.title}</p>
-                    ))}
+                    {loading ? <LoadingState message="Loading syllabus..." /> : (
+                        <>
+                            {message && <p className="text-sm text-slate-500">{message}</p>}
+                            {units.map(u => (
+                                <p key={u.unitNumber} className="border-b pb-2">Unit {u.unitNumber}: {u.title}</p>
+                            ))}
+                        </>
+                    )}
                 </CardBody>
             </Card>
         </div>

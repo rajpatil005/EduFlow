@@ -4,15 +4,19 @@ import api from '@/services/api';
 import { getMyDepartment } from '@/services/hodDepartment';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
+import { LoadingState } from '@/components/common/LoadingState';
 
 export default function  Dashboard() {
   const navigate  = useNavigate();
   const [ counts , setCounts] = useState<{ teachers? : number; pending?: number ; students?: number}>( {} );
+  const [loading, setLoading] = useState(true);
 
   useEffect( () => {
-    getMyDepartment().then(d => setCounts(c => ({ ...c, teachers:d?.teachers.length ?? 0}))).catch( () => {});
-    api.get('/hod/assessments').then( r => setCounts( c => ({...c, pending: r.data.length }))).catch(() => {})
-    api.get('/admin/students').then( r => setCounts( c => ({...c, students: r.data.length }))).catch(() => {})
+    Promise.allSettled([
+      getMyDepartment().then(d => setCounts(c => ({ ...c, teachers:d?.teachers.length ?? 0}))).catch( () => {}),
+      api.get('/hod/assessments').then( r => setCounts( c => ({...c, pending: r.data.length }))).catch(() => {}),
+      api.get('/admin/students').then( r => setCounts( c => ({...c, students: r.data.length }))).catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
 
   const cards = [
@@ -24,6 +28,7 @@ export default function  Dashboard() {
   return (
       <div>
         <PageHeader title="HOD Dashboard" subtitle="Department overview" />
+        {loading ? <LoadingState message="Loading dashboard..." /> : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           {cards.map(c => (
               <div key={c.label} className="cursor-pointer" onClick={() => navigate(c.link)}>
@@ -36,6 +41,7 @@ export default function  Dashboard() {
               </div>
           ))}
         </div>
+        )}
       </div>
   );
 }

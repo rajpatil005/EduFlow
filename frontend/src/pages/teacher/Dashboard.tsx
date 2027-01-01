@@ -3,6 +3,7 @@ import {useNavigate} from 'react-router-dom';
 import {PageHeader} from '@/components/layout/PageHeader';
 import {Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
+import {LoadingState} from '@/components/common/LoadingState';
 import { getTeacherDashboard } from '@/services/teacherDashboardApi';
 import { errorText } from '@/services/departmentApi';
 
@@ -11,10 +12,11 @@ type Dashboard = Awaited<ReturnType<typeof getTeacherDashboard>>;
 export default function TeacherDashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState<Dashboard | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    getTeacherDashboard().then(setData).catch(e => setError(errorText(e)));
+    getTeacherDashboard().then(setData).catch(e => setError(errorText(e))).finally(() => setLoading(false));
   }, []);
 
   const value = (key: keyof Dashboard['stats']) => data?.stats[key] ?? (error ? '-' : '...');
@@ -42,6 +44,8 @@ export default function TeacherDashboard() {
 
         {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
 
+        {loading ? <LoadingState message="Loading dashboard..." /> : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
           {cards.map(c => (
               <div key={c.label} className="cursor-pointer" onClick={() => navigate(c.link)}>
@@ -88,6 +92,8 @@ export default function TeacherDashboard() {
             </CardBody>
           </Card>
         </div>
+        </>
+        )}
       </div>
   );
 }

@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { LoadingState } from '@/components/common/LoadingState';
 
 interface ComponentItem {
   id: string;
@@ -273,8 +274,8 @@ export default function Components() {
 
         {loading && (
           <Card>
-            <CardBody className="py-8 text-center text-sm text-slate-500">
-              Loading components...
+            <CardBody>
+              <LoadingState message="Loading components..." />
             </CardBody>
           </Card>
         )}

@@ -3,6 +3,7 @@ import {useNavigate} from 'react-router-dom';
 import {PageHeader} from '@/components/layout/PageHeader';
 import {Card, CardBody, CardHeader, CardTitle} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
+import {LoadingState} from '@/components/common/LoadingState';
 import api from '@/services/api';
 
 interface Stats {
@@ -16,6 +17,7 @@ interface Stats {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Stats>({
     departments: 0,
     programmes: 0,
@@ -48,6 +50,7 @@ export default function AdminDashboard() {
         subjects: subjects.length,
         divisions: divisions.length,
       });
+      setLoading(false);
     };
     fetchData();
   }, []);
@@ -71,6 +74,8 @@ export default function AdminDashboard() {
             }
         />
 
+        {loading ? <LoadingState message="Loading dashboard..." /> : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
           {statCards.map((c) => (
               <Card
@@ -155,6 +160,8 @@ export default function AdminDashboard() {
           </Card>
 
         </div>
+        </>
+        )}
       </div>
   );
 }

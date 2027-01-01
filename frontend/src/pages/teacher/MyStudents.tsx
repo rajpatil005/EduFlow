@@ -3,6 +3,7 @@ import api from '@/services/api';
 import { subjectApi, subjectError, type TeacherSubject } from '@/services/subjectApi';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/Card';
+import { LoadingState } from '@/components/common/LoadingState';
 
 interface Student { id: string; name: string; email: string; enrollmentNo: string; rollNo: string }
 
@@ -10,6 +11,7 @@ export default function MyStudents() {
     const [classes, setClasses] = useState<TeacherSubject[]>([]);
     const [divisionId, setDivisionId] = useState('');
     const [students, setStudents] = useState<Student[]>([]);
+    const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
 
     useEffect(() => {
@@ -18,12 +20,14 @@ export default function MyStudents() {
 
     useEffect(() => {
         setStudents([]);
+        setMessage('');
         if (!divisionId) return;
-        setMessage('Loading...');
+        setLoading(true);
         let stale = false;
         api.get<Student[]>(`/teacher/students?divisionId=${divisionId}`)
             .then(r => { if (!stale) { setStudents(r.data); setMessage(r.data.length ? '' : 'No students in this division.'); } })
-            .catch(e => { if (!stale) setMessage(subjectError(e)); });
+            .catch(e => { if (!stale) setMessage(subjectError(e)); })
+            .finally(() => { if (!stale) setLoading(false); });
         return () => { stale = true; };
     }, [divisionId]);
 
@@ -39,10 +43,14 @@ export default function MyStudents() {
                         <option value="">Select division</option>
                         {divisions.map(c => <option key={c.divisionId} value={c.divisionId}>{c.semesterName} - {c.divisionName}</option>)}
                     </select>
-                    {message && <p className="text-sm text-slate-500">{message}</p>}
-                    {students.map(s => (
-                        <p key={s.id} className="border-b pb-2">{s.rollNo} · {s.name} · {s.enrollmentNo}</p>
-                    ))}
+                    {loading ? <LoadingState message="Loading students..." /> : (
+                        <>
+                            {message && <p className="text-sm text-slate-500">{message}</p>}
+                            {students.map(s => (
+                                <p key={s.id} className="border-b pb-2">{s.rollNo} · {s.name} · {s.enrollmentNo}</p>
+                            ))}
+                        </>
+                    )}
                 </CardBody>
             </Card>
         </div>
